@@ -1,5 +1,3 @@
-"""Rutas de /api/v1. Mismo contrato que `server/config/routes.rb` (sin barra final)."""
-
 from django.urls import path
 
 from apps.accounts import views as accounts

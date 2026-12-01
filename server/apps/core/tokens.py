@@ -1,5 +1,3 @@
-"""Equivalente de `server/lib/json_web_token.rb` (HS256, 24 h, claim `user_id`)."""
-
 import jwt
 from django.conf import settings
 from django.utils import timezone

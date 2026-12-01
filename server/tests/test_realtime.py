@@ -1,5 +1,3 @@
-"""WebSocket de canales (criterio de éxito 2: mensajes sin recargar la página)."""
-
 import pytest
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
@@ -20,7 +18,7 @@ def _communicator(channel_id, token, headers=ORIGIN):
 
 async def _assert_closed_with(socket, code):
     connected, _ = await socket.connect()
-    assert connected  # se acepta para poder informar el código
+    assert connected
     assert await socket.receive_output(timeout=2) == {"type": "websocket.close", "code": code}
 
 

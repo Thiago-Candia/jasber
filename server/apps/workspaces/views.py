@@ -1,10 +1,3 @@
-"""Workspaces, invitaciones y membresías.
-
-Port de workspaces_controller y memberships_controller. Regla de acceso:
-un workspace del que no sos miembro responde 404 (no se revela que existe);
-si sos miembro pero no dueño, las acciones de dueño responden 403.
-"""
-
 from django.db import transaction
 from django.db.models import Prefetch
 from django.shortcuts import get_object_or_404

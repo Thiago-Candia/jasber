@@ -1,5 +1,3 @@
-"""Equivalente a test/test_helper.rb + test/fixtures/*.yml de Rails."""
-
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -33,7 +31,6 @@ def create_user(name, email, password="password123", **extra):
 
 @pytest.fixture
 def fx(db):
-    """Los mismos fixtures que Rails: alice (dueña), bob (miembro), acme, #general y un mensaje."""
     alice = create_user("Alice Owner", "alice@example.com")
     bob = create_user("Bob Member", "bob@example.com")
     acme = Workspace.objects.create(name="Acme", owner=alice, invite_token="acme-invite-token")

@@ -1,19 +1,3 @@
-"""WebSocket de un canal: `ws(s)://<host>/ws/channels/<id>/?token=<jwt>`.
-
-Los navegadores no permiten headers en WebSocket, por eso el JWT viaja en el
-query string. El socket se acepta y, si el token no es válido o el canal no es
-accesible, se cierra enseguida con un código que el cliente puede leer:
-  4401: token ausente, inválido o vencido.
-  4404: canal inexistente o no accesible (también si se pierde el acceso después).
-
-Mientras está abierto, el acceso se revoca al instante si al usuario lo quitan del
-workspace, se borra el workspace o el canal, o vence el JWT.
-
-Eventos enviados al cliente:
-  {"event": "message.created", "message": {...mismo JSON que la API REST...}}
-  {"event": "message.deleted", "message_id": 123}
-"""
-
 import asyncio
 import time
 from urllib.parse import parse_qs
@@ -56,7 +40,6 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
             await self._reject(CLOSE_NOT_FOUND)
             return
 
-        # Se suscribe antes de aceptar: así no se pierde ningún evento posterior al handshake.
         self.groups_joined = (group_name(self.channel_id), user_group_name(self.user.id))
         for group in self.groups_joined:
             await self.channel_layer.group_add(group, self.channel_name)
@@ -67,7 +50,6 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
             self.expiry_task = asyncio.create_task(self._close_when_token_expires(expires_at))
 
     async def _reject(self, code):
-        # Aceptar y cerrar enseguida: así el cliente recibe el código (si no, ve un 403 genérico).
         await self.accept()
         await self.close(code=code)
 
@@ -82,7 +64,6 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
         await self.close(code=CLOSE_UNAUTHORIZED)
 
     async def receive_json(self, content, **kwargs):
-        # Los mensajes se envían por la API REST; el socket solo responde pings.
         if isinstance(content, dict) and content.get("type") == "ping":
             await self.send_json({"event": "pong"})
 

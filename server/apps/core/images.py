@@ -1,12 +1,3 @@
-"""Validación de imágenes públicas (avatar, imagen de workspace).
-
-Se sirven desde /media en el mismo origen que la API y el admin, así que:
-- solo se aceptan PNG, JPEG, GIF y WEBP verificados por Pillow;
-- el nombre y la extensión los decide el servidor (nunca el cliente), para que
-  un `x.html` o `x.svg` no se sirva como HTML/SVG ejecutable;
-- se limita el tamaño del archivo y de la imagen (bombas de descompresión).
-"""
-
 import uuid
 
 from django.conf import settings

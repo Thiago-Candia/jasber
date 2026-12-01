@@ -1,5 +1,3 @@
-"""Port de workspaces_controller_test y permissions_test, más membresías."""
-
 from apps.chat.models import Channel
 from apps.workspaces.models import Membership, Workspace
 from tests.conftest import FIXTURES_DIR, auth, create_user
@@ -96,7 +94,6 @@ def test_join_sin_autenticacion_devuelve_401(client, fx):
     assert client.post("/api/v1/join/acme-invite-token").status_code == 401
 
 
-# --- permisos (permissions_test.rb)
 def test_un_miembro_no_dueno_no_puede_eliminar_el_workspace(client, fx):
     response = client.delete(f"/api/v1/workspaces/{fx.acme.id}", **auth(fx.bob))
     assert response.status_code == 403
@@ -141,7 +138,6 @@ def test_ruta_inexistente_devuelve_404_json(client, db):
     assert response.status_code == 404
 
 
-# --- membresías
 def test_lista_los_miembros_como_usuarios(client, fx):
     response = client.get(f"/api/v1/workspaces/{fx.acme.id}/memberships", **auth(fx.bob))
     assert response.status_code == 200

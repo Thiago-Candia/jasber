@@ -1,5 +1,3 @@
-"""Regresiones de la verificación: seguridad de uploads, entradas malformadas y paridad fina con Rails."""
-
 import io
 
 import pytest
@@ -17,7 +15,6 @@ def _png_bytes(size=(4, 4)):
     return buffer.getvalue()
 
 
-# --- XSS por avatar / imagen de workspace
 @pytest.mark.parametrize("filename", ["poc.html", "poc.svg", "poc.png.html"])
 def test_avatar_con_extension_peligrosa_se_guarda_como_png(client, fx, filename):
     polyglot = _png_bytes() + b"<script>alert(document.domain)</script>"
@@ -44,7 +41,7 @@ def test_imagen_de_workspace_tambien_se_renombra(client, fx):
 
 
 def test_bomba_de_descompresion_da_422(client, fx):
-    huge = _png_bytes(size=(8000, 8000))  # 64 Mpx: supera el límite de píxeles
+    huge = _png_bytes(size=(8000, 8000))
     upload = SimpleUploadedFile("big.png", huge, content_type="image/png")
     response = client.patch("/api/v1/profile", {"avatar": upload}, format="multipart", **auth(fx.bob))
     assert response.status_code == 422
@@ -72,7 +69,6 @@ def test_path_traversal_en_media_da_404_json(client, db):
     assert response.status_code == 404
 
 
-# --- entradas malformadas: 422 y no 500
 @pytest.mark.parametrize("bad", [123, ["x"], {"a": 1}, True])
 def test_register_con_tipos_invalidos_da_422(client, db, bad):
     for field in ("name", "email", "password"):
@@ -121,7 +117,6 @@ def test_adjunto_ejecutable_da_422(client, fx):
     assert response.json() == {"errors": ["Archivo virus.exe tiene un tipo no permitido"]}
 
 
-# --- paridad fina con Rails (validaciones de User)
 def test_orden_de_errores_como_rails(client, db):
     response = client.post("/api/v1/register", {"name": "", "email": "a@b.com", "password": "corta"}, format="json")
     assert response.json()["errors"] == [
@@ -143,16 +138,14 @@ def test_contrasena_de_solo_espacios_es_valida_como_en_rails(client, db):
     assert response.status_code == 201
 
 
-# --- PUT como en `resources` de Rails
 def test_put_actualiza_workspace_y_canal(client, fx):
     ws = client.put(f"/api/v1/workspaces/{fx.acme.id}", {"name": "Put"}, format="json", **auth(fx.alice))
     ch = client.put(f"/api/v1/channels/{fx.general.id}", {"name": "put"}, format="json", **auth(fx.alice))
     assert ws.status_code == ch.status_code == 200
 
 
-# --- condiciones de carrera
 def test_integrity_error_se_traduce_a_422(client, fx, monkeypatch):
-    monkeypatch.setattr(Channel, "validate", lambda self: None)  # simula dos requests que pasaron la validación
+    monkeypatch.setattr(Channel, "validate", lambda self: None)
     response = client.post(f"/api/v1/workspaces/{fx.acme.id}/channels", {"name": "general"}, **auth(fx.alice))
     assert response.status_code == 422
     assert response.json() == {"errors": ["El registro ya existe"]}

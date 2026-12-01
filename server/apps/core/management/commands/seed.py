@@ -1,5 +1,3 @@
-"""Port de `server/db/seeds.rb`. Idempotente: se puede correr varias veces."""
-
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
