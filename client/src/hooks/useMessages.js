@@ -2,12 +2,6 @@ import { useCallback, useEffect, useRef } from "react";
 import { errorMessage } from "../utils/errors";
 import { useResource } from "./useResource";
 
-// Mensajes de una conversación con envío optimista.
-//
-// Al enviar, el mensaje aparece al instante con `localStatus: "sending"`. Cuando la API
-// responde se reemplaza por el mensaje real (conservando `clientId`, así la interfaz no lo
-// vuelve a montar). Si falla queda con `localStatus: "failed"` para reintentar o descartar.
-
 let sequence = 0;
 const newClientId = () => `local-${Date.now()}-${++sequence}`;
 

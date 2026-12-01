@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-// `onSend` se llama sin esperar la respuesta de la API: el mensaje aparece al instante en la
-// lista (envío optimista) y ahí mismo se ve si está enviándose o si falló.
 const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply }) => {
   const [body, setBody] = useState("");
   const formRef = useRef(null);

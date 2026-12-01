@@ -1,5 +1,3 @@
-// Reacciones de un mensaje: [{ emoji, userIds: [...] }], en el orden en que se crearon.
-
 export const toggleReaction = (reactions = [], emoji, userId) => {
   const current = reactions.find((item) => item.emoji === emoji);
 

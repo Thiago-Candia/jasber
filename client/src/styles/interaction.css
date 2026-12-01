@@ -1,12 +1,3 @@
-/*
-  Interacciones del chat: acciones y reacciones de mensajes, paleta Ctrl+K, esqueletos de carga,
-  barra lateral plegable, tema y microdetalles.
-  Regla general: animar solo transform y opacity, entre 150 y 250 ms. Las excepciones
-  (plegado de secciones, cambio de tema) están marcadas y se apagan con prefers-reduced-motion.
-*/
-
-/* Esqueletos de carga */
-
 .skeleton {
   position: relative;
   display: block;
@@ -70,8 +61,6 @@
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
 }
-
-/* Mensajes: estados, citas y separador de nuevos */
 
 .message--sending .message__content {
   opacity: 0.6;
@@ -145,8 +134,6 @@
   background: var(--color-accent);
 }
 
-/* Barra de acciones sobre un mensaje */
-
 .message-actions {
   position: absolute;
   top: -0.9rem;
@@ -173,7 +160,6 @@
   pointer-events: auto;
 }
 
-/* En pantallas táctiles no hay hover: la barra aparece en el mensaje que se toca. */
 @media (hover: none) {
   .message:focus-within .message-actions {
     opacity: 1;
@@ -204,8 +190,6 @@
   background: var(--color-surface-muted);
   color: var(--color-ink);
 }
-
-/* Tooltip, popover y menú (Radix) */
 
 .tooltip,
 .popover,
@@ -284,8 +268,6 @@
   }
 }
 
-/* Reacciones */
-
 .reactions {
   display: flex;
   flex-wrap: wrap;
@@ -322,8 +304,6 @@
   font-weight: 600;
   text-align: center;
 }
-
-/* Botón "Ir al último mensaje" */
 
 .jump-to-latest {
   position: absolute;
@@ -368,8 +348,6 @@
   margin-left: auto;
 }
 
-/* Cuando alguien responde: aviso sobre el campo de texto */
-
 .composer__reply {
   display: flex;
   align-items: center;
@@ -397,8 +375,6 @@
   flex-shrink: 0;
   cursor: pointer;
 }
-
-/* Escribiendo… y presencia */
 
 .typing {
   display: flex;
@@ -483,8 +459,6 @@
   }
 }
 
-/* Barra lateral plegable */
-
 .sidebar__heading {
   padding: 0;
 }
@@ -518,7 +492,6 @@
   transform: rotate(90deg);
 }
 
-/* Excepción a "solo transform y opacity": plegar una sección necesita animar su alto. */
 .collapsible {
   display: grid;
   grid-template-rows: 0fr;
@@ -540,8 +513,6 @@
   visibility: hidden;
   transition: visibility 0s 0.2s;
 }
-
-/* Búsqueda, tema y paleta Ctrl+K */
 
 .search-trigger {
   display: inline-flex;
@@ -663,8 +634,6 @@
     opacity: 0;
   }
 }
-
-/* Modales con entrada suave */
 
 .modal-backdrop {
   animation: fade-in 0.15s ease;

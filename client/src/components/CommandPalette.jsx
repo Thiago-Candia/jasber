@@ -1,8 +1,6 @@
 import { Command } from "cmdk";
 import { useNavigate } from "react-router-dom";
 
-// Busca por las palabras clave de cada ítem: primero los que empiezan igual, después los que
-// la contienen.
 const filter = (value, search, keywords = []) => {
   const query = search.trim().toLowerCase();
   if (!query) return 1;
@@ -13,7 +11,6 @@ const filter = (value, search, keywords = []) => {
   return haystack.includes(query) ? 0.5 : 0;
 };
 
-// Paleta Ctrl+K: saltar a un canal o a un mensaje directo, o lanzar una acción del espacio.
 const CommandPalette = ({
   open,
   onOpenChange,

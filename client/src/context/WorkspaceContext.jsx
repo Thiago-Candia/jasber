@@ -61,5 +61,4 @@ export const WorkspaceProvider = ({ children }) => {
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
 };
 
-// eslint-disable-next-line react-refresh/only-export-components
 export const useWorkspaces = () => useContext(WorkspaceContext);

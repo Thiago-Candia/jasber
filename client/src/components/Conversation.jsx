@@ -9,16 +9,12 @@ import TypingIndicator from "./TypingIndicator";
 const SNIPPET_LENGTH = 80;
 
 const buildSnippet = (body = "") => {
-  // Si el mensaje ya era una respuesta, se cita solo lo que escribió la persona.
   const text = body.replace(/^> [^\n]*\n/, "");
   const firstLine = text.split("\n")[0];
 
   return firstLine.length > SNIPPET_LENGTH ? `${firstLine.slice(0, SNIPPET_LENGTH)}…` : firstLine;
 };
 
-// `currentUser`: quien escribe (se usa para mostrar sus mensajes enviándose y sus reacciones).
-// `storageKey`: identifica la conversación para recordar qué mensajes ya viste y las reacciones.
-// `typingNames`: nombres de quienes están escribiendo (hoy nadie lo informa; ver TypingIndicator).
 const Conversation = ({
   title,
   subtitle,

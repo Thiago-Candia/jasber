@@ -5,7 +5,6 @@ import { TestProviders } from "../test/TestProviders";
 import { ServerError } from "../utils/errors";
 import Conversation from "./Conversation";
 
-// El selector de emojis real (emoji-mart) es pesado y usa custom elements: se cambia por un botón.
 vi.mock("./EmojiPicker", () => ({
   default: ({ onSelect }) => (
     <button type="button" onClick={() => onSelect("🎉")}>

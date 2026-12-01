@@ -15,7 +15,6 @@ import { useResource } from "../hooks/useResource";
 import { channelService } from "../services";
 import { sameId } from "../utils/format";
 
-// La paleta no va en el primer paquete: se baja en un rato libre, o al acercarse al botón de buscar.
 const loadCommandPalette = () => import("../components/CommandPalette");
 const CommandPalette = lazy(loadCommandPalette);
 
@@ -30,13 +29,10 @@ const WorkspaceScreen = () => {
   const channels = useResource(() => channelService.getByWorkspace(workspaceId), workspaceId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [openModal, setOpenModal] = useState(null);
-  // null: nunca se abrió (no se carga); "open" / "closed": ya se cargó.
   const [palette, setPalette] = useState(null);
   const { theme, toggleTheme } = useTheme();
   const { setData: setChannels } = channels;
 
-  // Descargas en segundo plano, fuera del camino crítico: así Ctrl+K y el selector de emojis
-  // abren al instante la primera vez.
   useEffect(() => {
     const ids = [
       window.setTimeout(loadCommandPalette, 1500),

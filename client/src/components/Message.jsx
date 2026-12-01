@@ -4,14 +4,12 @@ import { formatMessageTime } from "../utils/format";
 import Avatar from "./Avatar";
 import MessageReactions from "./MessageReactions";
 
-// Una respuesta se guarda como primera línea "> Nombre: texto citado" seguida del mensaje.
 const parseBody = (body = "") => {
   const match = /^> ([^\n]*)\n([\s\S]*)$/.exec(body);
 
   return match ? { quote: match[1], text: match[2] } : { quote: null, text: body };
 };
 
-// Radix (menú, popover, tooltip) se baja aparte: la barra recién se ve al pasar el mouse.
 const MessageActions = lazy(() => import("./MessageActions"));
 
 const Message = ({

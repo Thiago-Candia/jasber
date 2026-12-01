@@ -1,8 +1,5 @@
 import { sameId } from "./format";
 
-// Marca de "última vez que vi esta conversación", guardada en este navegador.
-// Sirve para mostrar el separador "Mensajes nuevos" al volver a abrirla.
-
 const PREFIX = "lastSeen:";
 
 export const readLastSeen = (storageKey) => {
@@ -21,9 +18,7 @@ export const writeLastSeen = (storageKey, timestamp) => {
 
   try {
     localStorage.setItem(`${PREFIX}${storageKey}`, String(timestamp));
-  } catch {
-    // Sin almacenamiento disponible: simplemente no se recuerda.
-  }
+  } catch {}
 };
 
 export const latestTimestamp = (messages) =>

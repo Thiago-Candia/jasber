@@ -5,8 +5,6 @@ import { useTheme } from "../context/ThemeContext";
 
 const loadMotionFeatures = () => import("../utils/motionFeatures").then((module) => module.default);
 
-// Proveedores globales de interacción: animaciones (respetan prefers-reduced-motion),
-// tooltips accesibles y avisos efímeros (toasts).
 const AppProviders = ({ children }) => {
   const { theme } = useTheme();
 

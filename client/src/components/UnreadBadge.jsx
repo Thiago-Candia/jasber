@@ -1,8 +1,6 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 
-// Contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene.
-// La API todavía no informa no leídos: queda listo para cuando exista.
 const UnreadBadge = ({ count = 0 }) => (
   <AnimatePresence initial={false}>
     {count > 0 && (
