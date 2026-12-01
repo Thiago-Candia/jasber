@@ -1,0 +1,53 @@
+# API REST
+
+## Rutas
+
+Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo contrato que `config/routes.rb` del backend Rails, sin barra final. `PUT` se acepta igual que `PATCH`, como en los `resources` de Rails.
+
+| Módulo | Equivale a |
+|---|---|
+| `apps/accounts/views.py` (registro, sesión, perfil, recuperación de contraseña) | `users_controller`, `sessions_controller`, `profiles_controller`, `password_resets_controller` |
+| `apps/workspaces/views.py` (workspaces, invitaciones, membresías) | `workspaces_controller`, `memberships_controller` |
+| `apps/chat/views.py` (canales, mensajes, directos, adjuntos) | `channels_controller`, `messages_controller`, `direct_messages_controller` y el concern `ChannelMessages` |
+
+`GET /up` es el health check (equivalente al de Rails).
+
+## Autenticación
+
+- `JWTAuthentication` lee `Authorization: Bearer <jwt>`. Como en Rails, se toma el último segmento del header.
+- Un token ausente o inválido deja la request como anónima: las vistas protegidas responden 401 y las públicas (login, register, password-resets) siguen funcionando.
+- El autenticador define `authenticate_header` (`Bearer`) para que DRF responda 401 (y no 403) cuando falta autenticación.
+- Los tokens (`apps/core/tokens.py`) equivalen a `lib/json_web_token.rb`: HS256, 24 h de vigencia y claim `user_id`.
+- El logout no hace nada en el servidor: JWT no guarda estado y el cliente descarta el token.
+
+## Reglas de acceso
+
+- Todo acceso a un canal pasa por `Channel.objects.accessible_by(user)`.
+- Un workspace del que no sos miembro responde 404 (no se revela que existe). Si sos miembro pero no dueño, las acciones de dueño responden 403.
+- Solo se pueden borrar mensajes propios; los ajenos responden 404, como en Rails.
+- Decisión de la migración: el listado de canales muestra solo los canales accesibles (los privados ajenos ya no aparecen). Los directos siguen excluidos, como en Rails.
+
+## Parámetros
+
+- `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.
+- `text_param` es igual pero exige texto: números, listas u objetos responden 422 (no 500). `null` en JSON se trata como ausente.
+- En el perfil, un valor vacío en `avatar` quita el avatar (como Active Storage).
+
+## Errores y validaciones
+
+- Todas las respuestas de error tienen la forma `{"errors": ["..."]}`.
+- `ValidationFailed` se traduce a 422 con esa forma en el exception handler.
+- Si dos requests simultáneas pasan la validación previa (por ejemplo, email o nombre de canal duplicado), el `IntegrityError` de la base también se responde como 422, con el mensaje `"El registro ya existe"`.
+- Los mensajes de validación (`apps/core/validation.py`) usan el mismo texto que Rails + rails-i18n (locale `es`). El frontend muestra `errors` tal cual, así que se mantiene el formato `"<Atributo> <mensaje>"` de `errors.full_messages`.
+
+## Serialización
+
+`apps/core/serialization.py` genera el mismo JSON que los serializers de Rails. Se usan funciones simples (no `ModelSerializer`) para controlar el formato exacto que espera el cliente.
+
+- Las fechas van en UTC con milisegundos y sufijo `Z` (`2026-11-06T04:02:03.123Z`), como Rails.
+- `attachments` es un campo nuevo y retrocompatible de los mensajes.
+
+## Recuperación de contraseña
+
+- La respuesta es la misma exista o no el email.
+- El mail se envía en un hilo aparte cuando `EMAIL_ASYNC` está activo (por defecto), equivalente a `deliver_later`: no bloquea la respuesta HTTP. Si falla el SMTP, el usuario recibe la misma respuesta y el error queda en el log.

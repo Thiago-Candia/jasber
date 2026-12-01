@@ -1,8 +1,8 @@
 # Jasber · Backend Django
 
 API REST (`/api/v1`) con autenticación JWT, WebSocket de tiempo real (Django Channels) y back-office en `/admin/`.
-Reemplaza al backend Rails de `../server/` con el mismo contrato de API. Las decisiones de la migración están en
-[docs/decisiones.md](docs/decisiones.md).
+Reemplaza al backend Rails de `../server/` con el mismo contrato de API. La documentación técnica (contrato,
+tiempo real, modelos, archivos y configuración) está en [docs/server/](../docs/server/README.md).
 
 ## Requisitos
 

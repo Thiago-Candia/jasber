@@ -1,0 +1,20 @@
+# Tests del frontend
+
+Se usan Vitest y Testing Library sobre jsdom (`npm test`).
+
+## Preparación (`src/test/setup.js`)
+
+jsdom no trae algunas APIs del navegador que usan Radix y `cmdk` (por ejemplo `ResizeObserver`). `setup.js` las define con implementaciones mínimas.
+
+## `TestProviders`
+
+Es lo mínimo que necesitan los componentes de la conversación para renderizar en jsdom:
+
+- Proveedor de tooltips de Radix.
+- Motion sin animaciones (`reducedMotion="always"`).
+- Lista virtualizada con tamaño simulado (`VirtuosoMockContext`): jsdom no calcula alturas y Virtuoso, sin ellas, no dibuja ningún ítem.
+
+## Dobles de prueba
+
+- `Conversation.test.jsx` reemplaza el selector de emojis real por un botón: `emoji-mart` es pesado y usa custom elements.
+- `MessageList.test.jsx` reemplaza Virtuoso por una lista simple que expone las props que usa `MessageList`, para poder simular "estoy abajo / arriba" y el scroll. El mock igual exporta `VirtuosoMockContext`, porque `TestProviders` lo importa.

@@ -1,8 +1,5 @@
 # Red de seguridad a nivel raíz. client/ y server/ tienen además sus propios .gitignore.
 
-#docs (en cualquier nivel: docs/ y server/docs/)
-docs/
-
 # Agents y configuración local de Claude Code
 .claude/
 .claude/agents/

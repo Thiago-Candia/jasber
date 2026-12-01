@@ -2,7 +2,7 @@
 
 Cliente web en React para la API de `server/`. Permite crear una cuenta, entrar a espacios de trabajo (workspaces), conversar en canales y mandar mensajes directos.
 
-> Guía para programar sobre el proyecto (hooks, formularios, estilos, tests y pasos para agregar cosas): [docs/desarrollo.md](docs/desarrollo.md).
+> Documentación técnica del frontend (componentes, estado, rendimiento, estilos y tests): [docs/client/](../docs/client/README.md).
 
 ## Índice
 
@@ -89,7 +89,7 @@ Qué herramientas usa el proyecto y para qué.
 | Sonner | Avisos efímeros (toasts). |
 | @formkit/auto-animate | Anima altas y bajas de canales y personas en la barra lateral. |
 
-No hay librerías de estado global ni de pedidos HTTP: alcanza con React y `fetch`. Los estilos siguen siendo CSS plano (sin Tailwind). Detalle de cómo usar las librerías de interacción: [docs/desarrollo.md](docs/desarrollo.md#interacción-del-chat).
+No hay librerías de estado global ni de pedidos HTTP: alcanza con React y `fetch`. Los estilos siguen siendo CSS plano (sin Tailwind). Detalle de cómo se usan las librerías de interacción: [docs/client/componentes.md](../docs/client/componentes.md).
 
 ## Estructura de carpetas
 
