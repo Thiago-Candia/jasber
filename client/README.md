@@ -221,6 +221,9 @@ export const channelService = {
 | `workspaceService.createInvite` | POST | `/workspaces/:id/invite` |
 | `workspaceService.regenerateInvite` | POST | `/workspaces/:id/invite/regenerate` |
 | `workspaceService.join` | POST | `/join/:token` |
+| `membershipService.getAll` | GET | `/workspaces/:id/memberships` |
+| `membershipService.add` | POST | `/workspaces/:id/memberships` (`email`) |
+| `membershipService.remove` | DELETE | `/workspaces/:id/memberships/:membership_id` |
 | `channelService.getByWorkspace` | GET | `/workspaces/:id/channels` |
 | `channelService.create` | POST | `/workspaces/:id/channels` |
 | `channelService.rename` | PATCH | `/channels/:id` |
@@ -272,6 +275,7 @@ Comportamientos actuales que conviene conocer. Están confirmados en el código 
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
 - **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
 - **Administración solo para el dueño**: quien creó el espacio de trabajo puede editarlo, borrarlo, regenerar el link de invitación y renombrar o borrar canales (la API responde 403 a cualquier otra persona, y la interfaz ni siquiera muestra esas acciones). El tipo de un canal (público o privado) no se puede cambiar después de crearlo: la API no lo permite.
-- **Acciones sin interfaz**: la API permite gestionar miembros por email y borrar mensajes, pero la interfaz todavía no lo ofrece.
+- **Miembros**: "Ver miembros" (en la barra lateral) lista a cada persona con su email y su rol. El dueño agrega personas por email (tienen que tener cuenta) y las quita; quien no es dueño puede salir del espacio de trabajo. El dueño no puede salir: para dejar de usarlo, lo borra.
+- **Acciones sin interfaz**: la API permite borrar mensajes, pero la interfaz todavía no lo ofrece.
 - **Adjuntos**: se eligen con el clip, pegándolos o arrastrándolos al campo de texto (hasta 10 archivos de 10 MB por mensaje, sin ejecutables; los mismos límites que valida la API). No tienen URL pública: tanto la vista previa de imágenes como la descarga piden el archivo con el token (`attachmentService`). No hay barra de progreso de subida y solo las imágenes PNG, JPEG, GIF, WebP y AVIF muestran vista previa.
 - **Avatar al registrarse**: el registro pide nombre, email y contraseña. La foto se sube después, desde el perfil.

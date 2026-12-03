@@ -93,6 +93,11 @@ Las acciones de administración solo se muestran a quien es dueño (`isWorkspace
 - `RenameChannelModal`: normaliza el nombre igual que `CreateChannelModal` (`normalizeChannelName` en `utils/channels.js`) y actualiza la lista de canales de la barra lateral con la respuesta.
 - `InviteModal`: con `canRegenerate`, después de generar el link ofrece "Regenerar link". El link anterior deja de funcionar.
 
+- `MembersModal` ("Ver miembros" en la barra lateral): lista los miembros con `membershipService.getAll`, cada uno con avatar, nombre, email y rol. El dueño ve el formulario "Agregar por email" y "Quitar" en cada persona que no es dueña; quien no es dueño ve "Salir del espacio de trabajo" en su propia fila. Quitar y salir piden confirmación en la misma fila, sin abrir otro modal encima.
+  - Al agregar o quitar, avisa a `WorkspaceScreen` con `onMembersChange`, que actualiza `workspace.members`: así la sección "Mensajes directos" de la barra lateral cambia al instante.
+  - Al salir, `WorkspaceScreen` quita el espacio de la lista y lleva a `/home`. Esa llamada pasa por `guard` (el mismo `runDeletion` de los borrados), porque el servidor también cierra el socket de quien sale.
+  - Los errores de la API (email sin cuenta, ya es miembro, sin permiso) se muestran con su mensaje.
+
 Después de borrar:
 
 - **Un canal**: se quita de la barra lateral y se abre el primer canal que queda; si no queda ninguno, la bienvenida del espacio de trabajo.
@@ -101,7 +106,7 @@ Después de borrar:
 ## Barra lateral
 
 - `SidebarSection`: sección que se pliega y despliega con una transición suave.
-- `WorkspaceSidebar`: recibe `unreadCounts` con la forma `{ "channel:3": 2, "dm:7": 1 }`. Como la API todavía no informa no leídos, hoy llega vacío y los contadores no se muestran.
+- `WorkspaceSidebar`: debajo de "+ Invitar personas" tiene "Ver miembros" (`onShowMembers`). Recibe `unreadCounts` con la forma `{ "channel:3": 2, "dm:7": 1 }`. Como la API todavía no informa no leídos, hoy llega vacío y los contadores no se muestran.
 
 ## Paleta de comandos (Ctrl+K)
 

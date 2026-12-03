@@ -24,14 +24,14 @@ Solo se escucha la conversación abierta: los mensajes de otras conversaciones a
 
 ### Pérdida de acceso
 
-El servidor cierra con `4404` el socket de quien tiene abierto un canal que se borra, o de quien pierde el acceso al espacio de trabajo (por ejemplo, si se borra). `WorkspaceScreen` lo recibe por `onAccessLost` y vuelve a pedir el espacio de trabajo:
+El servidor cierra con `4404` el socket de quien tiene abierto un canal que se borra, o de quien pierde el acceso al espacio de trabajo (si lo quitan como miembro o si se borra). `WorkspaceScreen` lo recibe por `onAccessLost` y vuelve a pedir el espacio de trabajo:
 
 - Si responde 404, la persona ya no es miembro: se quita el espacio de su lista (`removeWorkspace`) y se la lleva a `/home` con un aviso.
 - Si responde bien, actualiza el espacio (con sus miembros), recarga los canales y lleva a la bienvenida del espacio con el aviso "Esa conversación ya no está disponible".
 
 Quien borra un canal o el espacio de trabajo también recibe ese cierre, a veces antes que la respuesta de la API. Mientras el borrado está en curso, `WorkspaceScreen` ignora `onAccessLost` (`deletingRef`), para no navegar dos veces; la marca se limpia al cambiar de ruta o si el borrado falla.
 
-Los cambios que no cierran la conversación abierta (un canal renombrado, otro canal borrado) se ven al recargar la lista de canales.
+Los cambios que no cierran la conversación abierta (un canal renombrado, otro canal borrado) se ven al recargar la lista de canales. Si a alguien lo quitan mientras no tiene ninguna conversación abierta, no hay socket que avise: la próxima llamada a la API responde 404 y la pantalla muestra ese error.
 
 ## Adjuntos
 
