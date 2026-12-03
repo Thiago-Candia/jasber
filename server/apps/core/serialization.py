@@ -15,6 +15,10 @@ def serialize_user(user):
     return {"id": user.id, "name": user.name, "email": user.email, "avatar_url": file_url(user.avatar)}
 
 
+def serialize_member(membership):
+    return {**serialize_user(membership.user), "role": membership.role, "membership_id": membership.id}
+
+
 def serialize_workspace(workspace):
     return {
         "id": workspace.id,

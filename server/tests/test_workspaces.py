@@ -184,6 +184,20 @@ def test_lista_los_miembros_como_usuarios(client, fx):
     assert [u["email"] for u in response.json()] == ["alice@example.com", "bob@example.com"]
 
 
+def test_cada_miembro_incluye_su_rol_y_su_membresia(client, fx):
+    body = client.get(f"/api/v1/workspaces/{fx.acme.id}/memberships", **auth(fx.bob)).json()
+    bob = fx.acme.memberships.get(user=fx.bob)
+    assert body[1] == {
+        "id": fx.bob.id,
+        "name": "Bob Member",
+        "email": "bob@example.com",
+        "avatar_url": None,
+        "role": "member",
+        "membership_id": bob.id,
+    }
+    assert body[0]["role"] == "owner"
+
+
 def test_el_dueno_agrega_un_miembro_por_email(client, fx):
     nuevo = create_user("Nuevo", "nuevo@example.com")
     response = client.post(
@@ -191,6 +205,8 @@ def test_el_dueno_agrega_un_miembro_por_email(client, fx):
     )
     assert response.status_code == 201
     assert response.json()["id"] == nuevo.id
+    assert response.json()["role"] == "member"
+    assert response.json()["membership_id"] == fx.acme.memberships.get(user=nuevo).id
     assert fx.acme.memberships.get(user=nuevo).role == "member"
 
 
@@ -199,6 +215,22 @@ def test_agregar_un_email_inexistente_devuelve_404(client, fx):
         f"/api/v1/workspaces/{fx.acme.id}/memberships", {"email": "nadie@example.com"}, **auth(fx.alice)
     )
     assert response.status_code == 404
+    assert response.json() == {"errors": ["No hay ninguna cuenta registrada con ese email"]}
+
+
+def test_agregar_a_quien_ya_es_miembro_devuelve_422(client, fx):
+    before = Membership.objects.count()
+    response = client.post(
+        f"/api/v1/workspaces/{fx.acme.id}/memberships", {"email": "bob@example.com"}, **auth(fx.alice)
+    )
+    assert response.status_code == 422
+    assert response.json() == {"errors": ["Email ya es miembro del espacio de trabajo"]}
+    assert Membership.objects.count() == before
+
+
+def test_agregar_sin_email_devuelve_404(client, fx):
+    response = client.post(f"/api/v1/workspaces/{fx.acme.id}/memberships", {"email": " "}, **auth(fx.alice))
+    assert response.status_code == 404
 
 
 def test_el_dueno_elimina_una_membresia(client, fx):
@@ -206,3 +238,28 @@ def test_el_dueno_elimina_una_membresia(client, fx):
     response = client.delete(f"/api/v1/workspaces/{fx.acme.id}/memberships/{membership.id}", **auth(fx.alice))
     assert response.status_code == 204
     assert not fx.acme.memberships.filter(user=fx.bob).exists()
+
+
+def test_un_miembro_puede_salir_del_workspace(client, fx):
+    membership = fx.acme.memberships.get(user=fx.bob)
+    response = client.delete(f"/api/v1/workspaces/{fx.acme.id}/memberships/{membership.id}", **auth(fx.bob))
+    assert response.status_code == 204
+    assert not fx.acme.memberships.filter(user=fx.bob).exists()
+    assert client.get(f"/api/v1/workspaces/{fx.acme.id}", **auth(fx.bob)).status_code == 404
+
+
+def test_un_miembro_no_puede_quitar_a_otra_persona(client, fx):
+    carol = create_user("Carol", "carol@example.com")
+    Membership.objects.create(user=carol, workspace=fx.acme, role="member")
+    membership = fx.acme.memberships.get(user=carol)
+    response = client.delete(f"/api/v1/workspaces/{fx.acme.id}/memberships/{membership.id}", **auth(fx.bob))
+    assert response.status_code == 403
+    assert fx.acme.memberships.filter(user=carol).exists()
+
+
+def test_el_dueno_no_puede_salir_ni_ser_quitado(client, fx):
+    membership = fx.acme.memberships.get(user=fx.alice)
+    response = client.delete(f"/api/v1/workspaces/{fx.acme.id}/memberships/{membership.id}", **auth(fx.alice))
+    assert response.status_code == 422
+    assert response.json() == {"errors": ["El dueño no puede salir de su espacio de trabajo"]}
+    assert fx.acme.memberships.filter(user=fx.alice).exists()

@@ -35,6 +35,13 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - `PATCH /channels/:id` solo cambia el nombre: el tipo (público o privado) no se puede cambiar después de crear el canal.
 - Borrar un canal cierra con `4404` los WebSocket abiertos en él, y borrar un workspace cierra los de sus miembros (ver [tiempo-real.md](tiempo-real.md)).
 
+## Miembros
+
+- `GET /workspaces/:id/memberships` devuelve cada miembro como usuario, más `role` (`owner`, `admin` o `member`) y `membership_id`, que es el id que espera `DELETE /workspaces/:id/memberships/:membership_id`. Se ordenan por id de usuario.
+- `POST /workspaces/:id/memberships` (solo el dueño) agrega por `email`, sin distinguir mayúsculas. Si no hay ninguna cuenta con ese email responde 404 con "No hay ninguna cuenta registrada con ese email"; si la persona ya es miembro, 422 con "Email ya es miembro del espacio de trabajo".
+- `DELETE /workspaces/:id/memberships/:membership_id`: el dueño quita a cualquier miembro, y cualquier miembro puede borrar su propia membresía (salir). Quitar a otra persona sin ser dueño responde 403. El dueño no puede salir ni ser quitado: responde 422 con "El dueño no puede salir de su espacio de trabajo".
+- Al quitar a alguien se revocan al instante sus WebSocket (`broadcast_access_changed`).
+
 ## Parámetros
 
 - `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.
