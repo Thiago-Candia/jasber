@@ -17,7 +17,8 @@ const WorkspaceSidebar = ({
   isOpen,
   unreadCounts = {},
   onCreateChannel,
-  onInvite
+  onInvite,
+  onShowMembers
 }) => {
   const [channelListRef] = useAutoAnimate(ANIMATION);
   const [memberListRef] = useAutoAnimate(ANIMATION);
@@ -67,6 +68,9 @@ const WorkspaceSidebar = ({
         </ul>
         <button type="button" className="sidebar__action" onClick={onInvite}>
           + Invitar personas
+        </button>
+        <button type="button" className="sidebar__action" onClick={onShowMembers}>
+          Ver miembros
         </button>
       </SidebarSection>
     </nav>

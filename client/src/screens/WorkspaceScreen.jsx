@@ -8,6 +8,7 @@ import { ErrorState, LoadingState } from "../components/StatusView";
 import UserButton from "../components/UserButton";
 import CreateChannelModal from "../components/workspace/CreateChannelModal";
 import InviteModal from "../components/workspace/InviteModal";
+import MembersModal from "../components/workspace/MembersModal";
 import RenameChannelModal from "../components/workspace/RenameChannelModal";
 import WorkspaceSettingsModal from "../components/workspace/WorkspaceSettingsModal";
 import WorkspaceSidebar from "../components/workspace/WorkspaceSidebar";
@@ -120,6 +121,13 @@ const WorkspaceScreen = () => {
       navigate("/home", { replace: true });
     },
     [removeWorkspace, navigate, workspaceId]
+  );
+
+  const handleMembersChange = useCallback(
+    (members) => {
+      if (workspace) addWorkspace({ ...workspace, members });
+    },
+    [workspace, addWorkspace]
   );
 
   const handleAccessLost = useCallback(async () => {
@@ -251,6 +259,7 @@ const WorkspaceScreen = () => {
           isOpen={isSidebarOpen}
           onCreateChannel={() => setOpenModal("channel")}
           onInvite={() => setOpenModal("invite")}
+          onShowMembers={() => setOpenModal("members")}
         />
         {isSidebarOpen && (
           <div className="workspace__scrim" aria-hidden="true" onClick={() => setIsSidebarOpen(false)} />
@@ -279,6 +288,17 @@ const WorkspaceScreen = () => {
       )}
       {openModal === "invite" && (
         <InviteModal workspace={workspace} canRegenerate={isOwner} onClose={() => setOpenModal(null)} />
+      )}
+      {openModal === "members" && (
+        <MembersModal
+          workspace={workspace}
+          currentUser={user}
+          isOwner={isOwner}
+          guard={runDeletion}
+          onMembersChange={handleMembersChange}
+          onLeft={() => leaveWorkspace(`Saliste de ${workspace.name}.`)}
+          onClose={() => setOpenModal(null)}
+        />
       )}
       {openModal === "settings" && (
         <WorkspaceSettingsModal

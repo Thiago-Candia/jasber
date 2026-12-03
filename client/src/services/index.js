@@ -3,6 +3,7 @@ export { TOKEN_KEY, getToken, setToken, clearToken } from "./session";
 export { authService } from "./auth.service";
 export { profileService } from "./profile.service";
 export { workspaceService } from "./workspace.service";
+export { membershipService } from "./membership.service";
 export { channelService } from "./channel.service";
 export { directMessageService } from "./directMessage.service";
 export { attachmentService } from "./attachment.service";
