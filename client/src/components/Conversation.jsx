@@ -25,6 +25,8 @@ const Conversation = ({
   currentUser,
   storageKey,
   realtimePath,
+  onAccessLost,
+  headerActions = null,
   typingNames = []
 }) => {
   const titleId = useId();
@@ -33,7 +35,8 @@ const Conversation = ({
     loadMessages,
     sendMessage,
     currentUser,
-    realtimePath
+    realtimePath,
+    onAccessLost
   });
   const { reactions, toggle } = useReactions(storageKey, currentUserId);
   const [lastSeen] = useState(() => readLastSeen(storageKey));
@@ -62,13 +65,16 @@ const Conversation = ({
   return (
     <section className="conversation" aria-labelledby={titleId}>
       <header className="conversation__header">
-        <h1 id={titleId} className="conversation__title">
-          {title}
-        </h1>
-        {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
-        <p className="conversation__connection" role="status">
-          {connection === "reconnecting" && "Sin conexión en vivo. Reconectando…"}
-        </p>
+        <div className="conversation__heading">
+          <h1 id={titleId} className="conversation__title">
+            {title}
+          </h1>
+          {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
+          <p className="conversation__connection" role="status">
+            {connection === "reconnecting" && "Sin conexión en vivo. Reconectando…"}
+          </p>
+        </div>
+        {headerActions && <div className="conversation__actions">{headerActions}</div>}
       </header>
       <MessageList
         status={status}

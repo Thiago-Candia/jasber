@@ -43,13 +43,14 @@ const mergeHistory = (fetched, local) => {
   return [...history, ...local.filter((item) => item.localStatus && !fetchedIds.has(item.id))];
 };
 
-export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePath = null }) => {
+export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePath = null, onAccessLost = null }) => {
   const { status, data, error, reload, setData } = useResource(loadMessages);
   const [connection, setConnection] = useState(realtimePath ? "connecting" : "idle");
   const loadRef = useRef(loadMessages);
   const sendRef = useRef(sendMessage);
   const userRef = useRef(currentUser);
   const statusRef = useRef(status);
+  const accessLostRef = useRef(onAccessLost);
   const pendingEventsRef = useRef([]);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePa
     sendRef.current = sendMessage;
     userRef.current = currentUser;
     statusRef.current = status;
+    accessLostRef.current = onAccessLost;
   });
 
   const messages = Array.isArray(data) ? data : [];
@@ -98,7 +100,7 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePa
 
         setConnection(next);
         if (next === "open" && statusRef.current === "ready") resync();
-        if (next === "closed" && code === CLOSE_NOT_FOUND) reload();
+        if (next === "closed" && code === CLOSE_NOT_FOUND) (accessLostRef.current ?? reload)();
       }
     });
 

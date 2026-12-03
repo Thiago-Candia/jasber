@@ -187,6 +187,23 @@ textarea {
   background: var(--color-surface-muted);
 }
 
+.button--danger {
+  background: var(--color-danger);
+  color: var(--color-on-ink);
+}
+
+.button--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.button--danger-text {
+  color: var(--color-danger);
+}
+
+.button--danger-text:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+
 .button--small {
   min-height: 36px;
   padding: 0.35rem 0.8rem;
