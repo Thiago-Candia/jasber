@@ -29,6 +29,16 @@ export const WorkspaceProvider = ({ children }) => {
     [setData]
   );
 
+  const removeWorkspace = useCallback(
+    (workspaceId) =>
+      setData((previous) => {
+        if (!previous) return previous;
+
+        return { ...previous, workspaces: previous.workspaces.filter((item) => item.id !== workspaceId) };
+      }),
+    [setData]
+  );
+
   const updateUser = useCallback(
     (user) =>
       setData((previous) => {
@@ -53,9 +63,10 @@ export const WorkspaceProvider = ({ children }) => {
       workspaces: data?.workspaces ?? [],
       reload,
       addWorkspace,
+      removeWorkspace,
       updateUser
     }),
-    [status, error, data, reload, addWorkspace, updateUser]
+    [status, error, data, reload, addWorkspace, removeWorkspace, updateUser]
   );
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
