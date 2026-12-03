@@ -5,4 +5,5 @@ export { profileService } from "./profile.service";
 export { workspaceService } from "./workspace.service";
 export { channelService } from "./channel.service";
 export { directMessageService } from "./directMessage.service";
+export { attachmentService } from "./attachment.service";
 export { reactionService } from "./reaction.service";
