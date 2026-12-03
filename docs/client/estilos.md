@@ -48,7 +48,7 @@ Con `prefers-reduced-motion: reduce`:
 
 ## Diseño responsivo
 
-El cliente se usa desde 360 px de ancho, sin scroll horizontal. Se diseña para escritorio y se ajusta hacia abajo con `max-width`.
+El cliente se usa desde 260 px de ancho, sin scroll horizontal. Se diseña para escritorio y se ajusta hacia abajo con `max-width`.
 
 ### Puntos de corte
 
@@ -57,8 +57,9 @@ El cliente se usa desde 360 px de ancho, sin scroll horizontal. Se diseña para 
 | `max-width: 768px` | `workspace.css` | La barra lateral pasa a ser un panel que se abre con el botón de menú y se cierra al elegir una conversación o al tocar el fondo. Se ocultan el nombre de la marca y el link "Mis espacios" de la barra superior. |
 | `max-width: 768px` | `interaction.css` | La búsqueda queda como un botón cuadrado de 44 px, sin texto ni atajo. |
 | `max-width: 768px`, `pointer: coarse` | `interaction.css` | Áreas táctiles de 44 × 44 px (ver abajo). |
-| `max-width: 600px` | `base.css`, `layout.css` | Menos relleno en tarjetas y paneles, botones de ancho completo en las tarjetas de workspaces, botón de usuario solo con avatar y sin el botón de crear workspace en el encabezado de inicio. |
-| `max-width: 400px` | `workspace.css` | En la barra superior, el workspace se muestra solo con su avatar. El nombre queda oculto a la vista, pero sigue siendo el nombre accesible del link. |
+| `max-width: 600px` | `base.css`, `layout.css` | Menos relleno en tarjetas y paneles, botones de ancho completo en las tarjetas de workspaces, botón de usuario solo con avatar (44 px de ancho mínimo) y sin el botón de crear workspace en el encabezado de inicio. |
+| `max-width: 400px` | `layout.css` | Menos relleno en la página, las tarjetas y los paneles. Las tarjetas de workspaces se apilan: avatar, nombre y botón uno debajo del otro, para que el nombre no se corte a mitad de palabra. |
+| `max-width: 400px` | `workspace.css` | En la barra superior, el workspace se muestra solo con su avatar. El nombre queda oculto a la vista, pero sigue siendo el nombre accesible del link. El logo y el botón de tema salen de la barra superior y pasan al pie de la barra lateral ("Mis espacios" y "Cambiar a tema claro/oscuro"). El encabezado de la conversación pasa las acciones (renombrar, borrar) a una segunda línea, y la conversación y el compositor usan menos relleno. |
 
 ### Áreas táctiles
 
@@ -67,6 +68,7 @@ La variable `--touch-target` (44 px) es el tamaño mínimo de lo que se toca con
 - En el compositor: adjuntar, enviar y quitar un archivo de la lista.
 - La barra de acciones de un mensaje (reaccionar, responder y más opciones). La barra se sube un poco para no tapar la primera línea del mensaje.
 - El botón de descarga de cada adjunto.
+- Los botones chicos (`.button--small`), como renombrar y borrar canal o quitar un miembro, y el botón "Ir al último mensaje" (44 px de alto).
 
 En escritorio con mouse se mantienen los tamaños compactos (32 y 40 px).
 
@@ -78,4 +80,4 @@ En escritorio con mouse se mantienen los tamaños compactos (32 y 40 px).
 
 ### Verificación
 
-Se revisa a 360, 768 y 1280 px de ancho: login, registro, recuperación de contraseña, home, creación de workspace, unión por invitación, workspace, canal, mensaje directo, perfil y todos los modales. En cada pantalla se controla que no haya scroll horizontal (`document.documentElement.scrollWidth` igual al ancho de la ventana) y que los controles táctiles midan al menos 44 × 44 px. Las pruebas se hacen en Chrome, Firefox y Edge actuales, y en un teléfono o con la emulación del navegador.
+Se revisa a 260, 768 y 1280 px de ancho: login, registro, recuperación de contraseña, home, creación de workspace, unión por invitación, workspace, canal, mensaje directo, perfil y todos los modales. En cada pantalla se controla que no haya scroll horizontal (`document.documentElement.scrollWidth` igual al ancho de la ventana) y que los controles táctiles midan al menos 44 × 44 px. Las pruebas se hacen en Chrome, Firefox y Edge actuales, y en un teléfono o con la emulación del navegador.
