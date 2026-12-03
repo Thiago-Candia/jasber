@@ -15,6 +15,8 @@ Props principales:
 | `currentUser` | Quien escribe. Se usa para mostrar sus mensajes mientras se envían y para marcar sus reacciones. |
 | `storageKey` | Identifica la conversación para recordar qué mensajes ya se vieron y sus reacciones. |
 | `realtimePath` | Ruta del WebSocket de la conversación (`channelService.realtimePath` o `directMessageService.realtimePath`). Sin ella no hay actualización en vivo. |
+| `onAccessLost` | Se llama cuando el servidor cierra el socket con `4404` (la conversación se borró o se perdió el acceso). Sin ella, la conversación se recarga y muestra el error de la API. |
+| `headerActions` | Botones que se muestran a la derecha del título. `ChannelScreen` los usa para "Renombrar" y "Borrar" el canal. |
 | `typingNames` | Nombres de quienes están escribiendo. Hoy nadie lo informa (ver `TypingIndicator`). |
 
 Mientras la conexión en vivo se está recuperando, el encabezado muestra "Sin conexión en vivo. Reconectando…" en un `role="status"`; el resto del tiempo ese aviso queda vacío y oculto.
@@ -80,6 +82,21 @@ Incluye los esqueletos de carga, que mantienen la forma del contenido mientras l
 
 - `PresenceDot`: punto de presencia. Si `status` no es un valor conocido no dibuja nada, así puede quedar puesto en la interfaz hasta que la API informe quién está conectado.
 - `UnreadBadge`: contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene. La API todavía no informa no leídos: queda listo para cuando exista.
+
+## Administración del espacio de trabajo
+
+Las acciones de administración solo se muestran a quien es dueño (`isWorkspaceOwner` en `utils/permissions.js`, que compara `workspace.owner_id` con el usuario actual). La API igual valida y responde 403 a cualquier otra persona; ese error se muestra con `error.message` como cualquier otro.
+
+- `WorkspaceScreen` muestra el botón "Configurar el espacio de trabajo" en la barra superior y pasa a sus pantallas hijas (por el contexto del `Outlet`) `isOwner`, `openChannelModal(tipo, canal)` y `onAccessLost`. Un solo estado `modal` (`{ type, channel }`) decide qué modal está abierto.
+- `WorkspaceSettingsModal`: edita el nombre y la imagen. La imagen nueva se valida igual que al crear el espacio; "Quitar la imagen actual" manda `image` vacío. Abajo tiene la sección para borrar el espacio de trabajo.
+- `ConfirmDialog`: confirmación genérica para acciones destructivas. Con `requiredText`, el botón queda deshabilitado hasta que se escribe ese texto exacto (se usa con el nombre del espacio de trabajo antes de borrarlo). `onConfirm` es la llamada a la API: mientras corre, el botón muestra `pendingLabel`, y si falla se muestra el error sin cerrar el modal.
+- `RenameChannelModal`: normaliza el nombre igual que `CreateChannelModal` (`normalizeChannelName` en `utils/channels.js`) y actualiza la lista de canales de la barra lateral con la respuesta.
+- `InviteModal`: con `canRegenerate`, después de generar el link ofrece "Regenerar link". El link anterior deja de funcionar.
+
+Después de borrar:
+
+- **Un canal**: se quita de la barra lateral y se abre el primer canal que queda; si no queda ninguno, la bienvenida del espacio de trabajo.
+- **El espacio de trabajo**: se quita de la lista de espacios (`removeWorkspace`) y se vuelve a `/home`.
 
 ## Barra lateral
 

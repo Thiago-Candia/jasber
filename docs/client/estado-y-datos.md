@@ -17,10 +17,21 @@ Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`servic
 - **Eventos durante la carga.** Los que llegan antes de que termine de cargar el historial se guardan y se aplican apenas termina.
 - **Reconexión.** `openRealtime` reintenta solo si la conexión se cae, con esperas de 1, 2, 5, 10 y 30 segundos, y reintenta enseguida cuando el navegador vuelve a tener red (`online`). Cada 25 segundos manda un `ping` para que los proxies no corten el socket por inactividad.
 - **Lo que pasó sin conexión.** Al abrirse (o reabrirse) el socket con el historial ya cargado, se vuelve a pedir el historial sin mostrar la carga y se combina con la lista: se conservan los `clientId` y los borradores que se están enviando o fallaron.
-- **Cierres del servidor.** `4401` (token ausente, inválido o vencido) cierra la sesión igual que un 401 de la API, salvo que el token ya haya cambiado. `4404` (conversación inexistente o sin acceso) no se reintenta: se recarga la conversación para que la API muestre el motivo.
+- **Cierres del servidor.** `4401` (token ausente, inválido o vencido) cierra la sesión igual que un 401 de la API, salvo que el token ya haya cambiado. `4404` (conversación inexistente o sin acceso) no se reintenta: si la conversación recibió `onAccessLost`, se la llama; si no, se recarga la conversación para que la API muestre el motivo.
 - **Estado de la conexión.** `useMessages` devuelve `connection`: `idle` sin tiempo real, `connecting`, `open`, `reconnecting` o `closed`.
 
 Solo se escucha la conversación abierta: los mensajes de otras conversaciones aparecen al abrirlas.
+
+### Pérdida de acceso
+
+El servidor cierra con `4404` el socket de quien tiene abierto un canal que se borra, o de quien pierde el acceso al espacio de trabajo (por ejemplo, si se borra). `WorkspaceScreen` lo recibe por `onAccessLost` y vuelve a pedir el espacio de trabajo:
+
+- Si responde 404, la persona ya no es miembro: se quita el espacio de su lista (`removeWorkspace`) y se la lleva a `/home` con un aviso.
+- Si responde bien, actualiza el espacio (con sus miembros), recarga los canales y lleva a la bienvenida del espacio con el aviso "Esa conversación ya no está disponible".
+
+Quien borra un canal o el espacio de trabajo también recibe ese cierre, a veces antes que la respuesta de la API. Mientras el borrado está en curso, `WorkspaceScreen` ignora `onAccessLost` (`deletingRef`), para no navegar dos veces; la marca se limpia al cambiar de ruta o si el borrado falla.
+
+Los cambios que no cierran la conversación abierta (un canal renombrado, otro canal borrado) se ven al recargar la lista de canales.
 
 ## Adjuntos
 
