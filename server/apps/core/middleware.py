@@ -3,8 +3,6 @@ from django.http import JsonResponse
 
 
 class RequestSizeLimitMiddleware:
-    """Rechaza con 413 los cuerpos más grandes que MAX_REQUEST_SIZE_MB sin leerlos."""
-
     def __init__(self, get_response):
         self.get_response = get_response
 

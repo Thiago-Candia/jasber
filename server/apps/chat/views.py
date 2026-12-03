@@ -1,9 +1,3 @@
-"""Canales, mensajes, mensajes directos y adjuntos.
-
-Port de channels_controller, messages_controller, direct_messages_controller y el
-concern ChannelMessages. Todo acceso a un canal pasa por `Channel.objects.accessible_by`.
-"""
-
 import mimetypes
 import os
 
@@ -46,7 +40,6 @@ def _validate_attachments(files):
 
 
 def _channel_messages_response(request, channel):
-    """Comportamiento compartido entre canales y DMs (concern ChannelMessages)."""
     if request.method == "GET":
         return Response([serialize_message(m) for m in _messages_of(channel)])
 
@@ -77,8 +70,6 @@ def workspace_channels(request, workspace_id):
     workspace = get_member_workspace(request.user, workspace_id)
 
     if request.method == "GET":
-        # Decisión de la migración: se listan solo los canales accesibles (los privados
-        # ajenos ya no aparecen). Los directos siguen excluidos como en Rails.
         channels = Channel.objects.accessible_by(request.user).filter(workspace=workspace).exclude(kind=Channel.DIRECT)
         return Response([serialize_channel(c) for c in channels])
 
@@ -125,14 +116,12 @@ def channel_messages(request, channel_id):
 
 @api_view(["DELETE"])
 def message_detail(request, pk):
-    # Solo mensajes propios; los ajenos responden 404 como en Rails.
     message = get_object_or_404(request.user.messages.all(), pk=pk)
     channel_id = message.channel_id
     files = [(a.file.storage, a.file.name) for a in message.attachments.all()]
     with transaction.atomic():
         message.delete()
         realtime.broadcast_message_deleted(pk, channel_id)
-        # Los archivos se borran solo si el borrado en la base se confirmó.
         transaction.on_commit(lambda: [storage.delete(name) for storage, name in files])
     return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -147,7 +136,6 @@ def direct_messages(request, workspace_id, user_id):
 
 @api_view(["GET"])
 def attachment_download(request, pk):
-    """Descarga autenticada: el adjunto solo se entrega si el canal es accesible para el usuario."""
     accessible = Channel.objects.accessible_by(request.user).values("id")
     attachment = get_object_or_404(Attachment.objects.filter(message__channel_id__in=accessible), pk=pk)
     response = FileResponse(

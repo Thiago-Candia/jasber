@@ -1,9 +1,3 @@
-"""Configuración de Jasber (backend Django).
-
-Todo lo sensible o dependiente del entorno se lee de variables de entorno.
-Ver `.env.example` para la lista completa.
-"""
-
 import os
 from datetime import timedelta
 from pathlib import Path
@@ -39,7 +33,6 @@ JWT_ALGORITHM = "HS256"
 JWT_LIFETIME = timedelta(hours=24)
 
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,[::1]")
-# Railway hace el health check con este Host; sin él, /up respondería 400 y el deploy nunca quedaría sano.
 if "healthcheck.railway.app" not in ALLOWED_HOSTS:
     ALLOWED_HOSTS.append("healthcheck.railway.app")
 
@@ -97,7 +90,6 @@ TEMPLATES = [
     },
 ]
 
-# Sin DATABASE_URL se usa SQLite para desarrollo local; en CI y producción, PostgreSQL.
 DATABASES = {
     "default": dj_database_url.config(
         default=f"sqlite:///{(BASE_DIR / 'db.sqlite3').as_posix()}",
@@ -128,19 +120,15 @@ STORAGES = {
     },
 }
 
-# Archivos públicos (avatares e imágenes de workspace), como hacía Active Storage.
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT") or BASE_DIR / "media")
-# Adjuntos de mensajes: fuera de MEDIA_ROOT, solo se sirven por la vista autenticada.
 PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT") or BASE_DIR / "private_media")
 MAX_ATTACHMENT_SIZE_MB = int(env("MAX_ATTACHMENT_SIZE_MB", "10"))
 MAX_ATTACHMENTS_PER_MESSAGE = int(env("MAX_ATTACHMENTS_PER_MESSAGE", "10"))
-# Ejecutables y scripts no se aceptan como adjuntos (configurable, separado por comas).
 BLOCKED_ATTACHMENT_EXTENSIONS = env_list(
     "BLOCKED_ATTACHMENT_EXTENSIONS", ".exe,.msi,.bat,.cmd,.com,.scr,.ps1,.vbs,.js,.jar,.sh,.dll"
 )
 MAX_IMAGE_SIZE_MB = int(env("MAX_IMAGE_SIZE_MB", "5"))
-# Corta requests gigantes antes de leerlas completas (adjuntos * cantidad + margen).
 MAX_REQUEST_SIZE_MB = int(env("MAX_REQUEST_SIZE_MB", str(MAX_ATTACHMENT_SIZE_MB * MAX_ATTACHMENTS_PER_MESSAGE + 1)))
 
 REST_FRAMEWORK = {
@@ -166,7 +154,6 @@ CHANNEL_LAYERS = {
 }
 
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", "no-reply@jasber.test")
-# Sin EMAIL_HOST los mails se imprimen en consola (desarrollo). Con EMAIL_HOST se usa SMTP.
 if env("EMAIL_HOST"):
     MAILERS = {
         "default": {
@@ -183,7 +170,6 @@ if env("EMAIL_HOST"):
     }
 else:
     MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
-# Equivalente a deliver_later: el envío no bloquea la respuesta HTTP.
 EMAIL_ASYNC = env_bool("EMAIL_ASYNC", True)
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
@@ -192,7 +178,7 @@ if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", True)
-    SECURE_REDIRECT_EXEMPT = [r"^up$"]  # el health check de Railway entra por HTTP interno
+    SECURE_REDIRECT_EXEMPT = [r"^up$"]
     SECURE_HSTS_SECONDS = int(env("SECURE_HSTS_SECONDS", "0"))
 
 LOGGING = {
@@ -200,7 +186,6 @@ LOGGING = {
     "disable_existing_loggers": False,
     "handlers": {"console": {"class": "logging.StreamHandler"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", "INFO")},
-    # Django y daphne ya tienen su handler: sin esto cada línea se imprime dos veces.
     "loggers": {
         "django": {"handlers": ["console"], "level": "INFO", "propagate": False},
         "daphne": {"handlers": ["console"], "level": "INFO", "propagate": False},

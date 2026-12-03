@@ -18,9 +18,7 @@ export const getInitialTheme = () => readStoredTheme() ?? (prefersDark() ? "dark
 export const storeTheme = (theme) => {
   try {
     localStorage.setItem(STORAGE_KEY, theme);
-  } catch {
-    // Sin almacenamiento disponible: el tema vale solo para esta visita.
-  }
+  } catch {}
 };
 
 export const applyTheme = (theme) => {

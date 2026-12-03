@@ -6,11 +6,12 @@ Plataforma de mensajería para equipos con espacios de trabajo, canales y mensaj
 |---|---|
 | `client/` | Frontend en React 19 + Vite |
 | `server/` | Backend en Python + Django 6.1 (DRF + Channels) con PostgreSQL |
+| `docs/` | Documentación técnica de client y server ([índice](docs/README.md)) |
 | `wireframes/` | Diseños de referencia de las pantallas |
 
 ## Estado
 
-- El backend Django expone la API REST en `/api/v1` con autenticación JWT, WebSocket de tiempo real en `/ws/channels/:id/`, adjuntos en mensajes y el back-office en `/admin/`. Mismo contrato que el backend Rails (ver `server/docs/decisiones.md`).
+- El backend Django expone la API REST en `/api/v1` con autenticación JWT, WebSocket de tiempo real en `/ws/channels/:id/`, adjuntos en mensajes y el back-office en `/admin/`. Mismo contrato que el backend Rails (ver [`docs/server/`](docs/server/README.md)).
 - El frontend consume esa API: registro, inicio de sesión, recuperación de contraseña, workspaces, invitaciones, canales, mensajes, mensajes directos y perfil.
 
 ## Rutas del frontend

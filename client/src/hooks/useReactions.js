@@ -5,7 +5,6 @@ import { useResource } from "./useResource";
 
 const EMPTY = Object.freeze({});
 
-// Reacciones de una conversación. Si no hay `conversationKey` viven solo en memoria.
 export const useReactions = (conversationKey, currentUserId) => {
   const { data, setData, reload } = useResource(
     () => (conversationKey ? reactionService.getByConversation(conversationKey) : Promise.resolve({})),

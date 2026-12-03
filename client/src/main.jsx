@@ -11,7 +11,6 @@ import "./styles/layout.css";
 import "./styles/workspace.css";
 import "./styles/interaction.css";
 
-// Antes del primer render, para que no haya un destello con el tema equivocado.
 applyTheme(getInitialTheme());
 
 createRoot(document.getElementById("root")).render(

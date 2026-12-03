@@ -2,16 +2,15 @@ import * as m from "motion/react-m";
 import { lazy, Suspense } from "react";
 import { formatMessageTime } from "../utils/format";
 import Avatar from "./Avatar";
+import MessageAttachments from "./MessageAttachments";
 import MessageReactions from "./MessageReactions";
 
-// Una respuesta se guarda como primera línea "> Nombre: texto citado" seguida del mensaje.
 const parseBody = (body = "") => {
   const match = /^> ([^\n]*)\n([\s\S]*)$/.exec(body);
 
   return match ? { quote: match[1], text: match[2] } : { quote: null, text: body };
 };
 
-// Radix (menú, popover, tooltip) se baja aparte: la barra recién se ve al pasar el mouse.
 const MessageActions = lazy(() => import("./MessageActions"));
 
 const Message = ({
@@ -74,14 +73,17 @@ const Message = ({
             </p>
           )}
           {quote && <blockquote className="message__quote">{quote}</blockquote>}
-          <p className="message__body">
-            {text}
-            {message.justSent && (
-              <span className="message__check" aria-hidden="true">
-                ✓
-              </span>
-            )}
-          </p>
+          {(text || message.justSent) && (
+            <p className="message__body">
+              {text}
+              {message.justSent && (
+                <span className="message__check" aria-hidden="true">
+                  ✓
+                </span>
+              )}
+            </p>
+          )}
+          <MessageAttachments attachments={message.attachments} />
           {message.localStatus === "sending" && <p className="message__state">Enviando…</p>}
           {message.localStatus === "failed" && (
             <p className="message__error" role="alert">

@@ -1,5 +1,3 @@
-"""Adjuntos en mensajes (objetivo 5 y criterios de éxito 3 y 4 de la propuesta)."""
-
 from django.core.files.uploadedfile import SimpleUploadedFile
 
 from apps.chat.models import Attachment, Channel

@@ -18,7 +18,7 @@ const parseBody = async (response) => {
   return response.json().catch(() => null);
 };
 
-export const httpClient = async (path, { method = "GET", body, auth = true } = {}) => {
+export const httpClient = async (path, { method = "GET", body, auth = true, responseType = "json" } = {}) => {
   const isFormData = body instanceof FormData
   const hasBody = body !== undefined && body !== null
   const token = getToken();
@@ -39,6 +39,8 @@ export const httpClient = async (path, { method = "GET", body, auth = true } = {
     throw new ServerError(NETWORK_ERROR_MESSAGE, 0);
   }
 
+  if (response.ok && responseType === "blob") return response.blob();
+
   const data = await parseBody(response);
 
   if (!response.ok) {
@@ -57,6 +59,7 @@ export const httpClient = async (path, { method = "GET", body, auth = true } = {
 
 export const api = {
   get: (path, options) => httpClient(path, { ...options, method: "GET" }),
+  getBlob: (path, options) => httpClient(path, { ...options, method: "GET", responseType: "blob" }),
   post: (path, body, options) => httpClient(path, { ...options, body, method: "POST" }),
   patch: (path, body, options) => httpClient(path, { ...options, body, method: "PATCH" }),
   delete: (path, options) => httpClient(path, { ...options, method: "DELETE" })

@@ -14,11 +14,6 @@ class ChannelQuerySet(models.QuerySet):
         return self.filter(kind=Channel.DIRECT)
 
     def accessible_by(self, user):
-        """Port de `Channel.accessible_by` (app/models/channel.rb).
-
-        Canales de los workspaces del usuario que sean públicos, o en los que el
-        usuario figure en channel_memberships (privados y directos).
-        """
         from apps.workspaces.models import Membership
 
         in_user_workspaces = self.filter(workspace_id__in=Membership.objects.filter(user=user).values("workspace_id"))
@@ -78,16 +73,10 @@ class Channel(models.Model):
 
     @classmethod
     def direct_between(cls, workspace, user_a, user_b):
-        """Busca o crea el canal directo entre dos usuarios del workspace.
-
-        A diferencia de Rails, exige que el canal tenga exactamente esos participantes,
-        así el "chat con uno mismo" se reutiliza y no coincide con DMs de dos personas.
-        """
         from apps.workspaces.models import Workspace
 
         ids = {user_a.id, user_b.id}
         with transaction.atomic():
-            # Serializa la creación de DMs por workspace (en PostgreSQL); evita duplicados por carrera.
             Workspace.objects.select_for_update().filter(pk=workspace.pk).first()
             existing = (
                 cls.objects.direct()
@@ -153,8 +142,6 @@ class Message(models.Model):
 
 
 class PrivateFileSystemStorage(FileSystemStorage):
-    """Adjuntos fuera de MEDIA_ROOT: sin URL pública, solo por la vista autenticada."""
-
     @property
     def base_location(self):
         return settings.PRIVATE_MEDIA_ROOT

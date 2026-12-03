@@ -1,6 +1,5 @@
 import { useId, useState } from "react";
 
-// Sección de la barra lateral que se pliega y despliega con una transición suave.
 const SidebarSection = ({ title, defaultOpen = true, children }) => {
   const headingId = useId();
   const contentId = useId();

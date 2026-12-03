@@ -25,12 +25,11 @@ def build_password_reset_email(user):
 def _send(message):
     try:
         message.send()
-    except Exception:  # el usuario recibe la misma respuesta aunque falle el SMTP
+    except Exception:
         logger.exception("No se pudo enviar el email de restablecimiento")
 
 
 def send_password_reset_email(user):
-    """Equivalente a `UserMailer.password_reset_email(user).deliver_later`."""
     message = build_password_reset_email(user)
 
     def deliver():

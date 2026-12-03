@@ -1,12 +1,3 @@
-/*
-  Interacciones del chat: acciones y reacciones de mensajes, paleta Ctrl+K, esqueletos de carga,
-  barra lateral plegable, tema y microdetalles.
-  Regla general: animar solo transform y opacity, entre 150 y 250 ms. Las excepciones
-  (plegado de secciones, cambio de tema) están marcadas y se apagan con prefers-reduced-motion.
-*/
-
-/* Esqueletos de carga */
-
 .skeleton {
   position: relative;
   display: block;
@@ -70,8 +61,6 @@
   gap: 0.5rem;
   padding: 0.25rem 0.5rem;
 }
-
-/* Mensajes: estados, citas y separador de nuevos */
 
 .message--sending .message__content {
   opacity: 0.6;
@@ -145,8 +134,6 @@
   background: var(--color-accent);
 }
 
-/* Barra de acciones sobre un mensaje */
-
 .message-actions {
   position: absolute;
   top: -0.9rem;
@@ -173,7 +160,6 @@
   pointer-events: auto;
 }
 
-/* En pantallas táctiles no hay hover: la barra aparece en el mensaje que se toca. */
 @media (hover: none) {
   .message:focus-within .message-actions {
     opacity: 1;
@@ -204,8 +190,6 @@
   background: var(--color-surface-muted);
   color: var(--color-ink);
 }
-
-/* Tooltip, popover y menú (Radix) */
 
 .tooltip,
 .popover,
@@ -284,8 +268,6 @@
   }
 }
 
-/* Reacciones */
-
 .reactions {
   display: flex;
   flex-wrap: wrap;
@@ -322,8 +304,6 @@
   font-weight: 600;
   text-align: center;
 }
-
-/* Botón "Ir al último mensaje" */
 
 .jump-to-latest {
   position: absolute;
@@ -368,8 +348,6 @@
   margin-left: auto;
 }
 
-/* Cuando alguien responde: aviso sobre el campo de texto */
-
 .composer__reply {
   display: flex;
   align-items: center;
@@ -398,7 +376,149 @@
   cursor: pointer;
 }
 
-/* Escribiendo… y presencia */
+.composer__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+}
+
+.composer__file {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  padding: 0.1rem 0.1rem 0.1rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: 0.85rem;
+}
+
+.composer__file-name {
+  min-width: 0;
+  max-width: 16rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.composer__file-size {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.composer__file-remove {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+}
+
+.composer__attach {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  margin-left: -0.35rem;
+  color: var(--color-ink-soft);
+}
+
+.composer__attach:disabled {
+  color: var(--color-muted);
+  cursor: not-allowed;
+}
+
+.composer__file-errors {
+  margin: 0.4rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+  color: var(--color-danger);
+}
+
+.attachments {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0.3rem 0 0.15rem;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment {
+  width: min(22rem, 100%);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  overflow: hidden;
+}
+
+.attachment__preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12rem;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+}
+
+.attachment__preview img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.attachment__placeholder {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.attachment__row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 3rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.7rem;
+}
+
+.attachment__icon {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.attachment__info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.attachment__name {
+  overflow: hidden;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.attachment__size {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.attachment__download {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+}
+
+.attachment__download:disabled {
+  color: var(--color-muted);
+  cursor: progress;
+}
 
 .typing {
   display: flex;
@@ -483,8 +603,6 @@
   }
 }
 
-/* Barra lateral plegable */
-
 .sidebar__heading {
   padding: 0;
 }
@@ -518,7 +636,6 @@
   transform: rotate(90deg);
 }
 
-/* Excepción a "solo transform y opacity": plegar una sección necesita animar su alto. */
 .collapsible {
   display: grid;
   grid-template-rows: 0fr;
@@ -540,8 +657,6 @@
   visibility: hidden;
   transition: visibility 0s 0.2s;
 }
-
-/* Búsqueda, tema y paleta Ctrl+K */
 
 .search-trigger {
   display: inline-flex;
@@ -663,8 +778,6 @@
     opacity: 0;
   }
 }
-
-/* Modales con entrada suave */
 
 .modal-backdrop {
   animation: fade-in 0.15s ease;

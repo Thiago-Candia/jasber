@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { FakeWebSocket, installFakeWebSocket } from "../test/FakeWebSocket";
 import { TestProviders } from "../test/TestProviders";
+import { TOKEN_KEY } from "../services";
 import { ServerError } from "../utils/errors";
 import Conversation from "./Conversation";
 
-// El selector de emojis real (emoji-mart) es pesado y usa custom elements: se cambia por un botón.
 vi.mock("./EmojiPicker", () => ({
   default: ({ onSelect }) => (
     <button type="button" onClick={() => onSelect("🎉")}>
@@ -258,6 +259,309 @@ describe("Conversation", () => {
       await user.click(await screen.findByRole("button", { name: "❤️, 1 persona, incluyéndote" }));
 
       expect(screen.queryByRole("button", { name: /❤️/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("adjuntos", () => {
+    const pdf = () => new File(["%PDF-1.4"], "informe.pdf", { type: "application/pdf" });
+    const attachment = (id, filename, contentType = "application/pdf", byteSize = 2048) => ({
+      id,
+      filename,
+      content_type: contentType,
+      byte_size: byteSize,
+      url: `/api/v1/attachments/${id}`
+    });
+    const fileInput = () => screen.getByLabelText("Elegir archivos para adjuntar");
+
+    it("envía un mensaje solo con adjuntos y lo muestra con su nombre y tamaño", async () => {
+      const sendMessage = vi.fn((body) =>
+        Promise.resolve({ ...message(4, body, bruno), attachments: [attachment(11, "informe.pdf")] })
+      );
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+      const file = pdf();
+
+      await user.upload(fileInput(), file);
+
+      expect(within(screen.getByRole("list", { name: "Archivos por enviar" })).getByText("informe.pdf")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /enviar/i }));
+
+      expect(sendMessage).toHaveBeenCalledWith("", [file]);
+      expect(screen.queryByRole("list", { name: "Archivos por enviar" })).not.toBeInTheDocument();
+
+      const sent = await screen.findByRole("list", { name: "Archivos adjuntos" });
+      expect(within(sent).getByText("informe.pdf")).toBeInTheDocument();
+      expect(await within(sent).findByText("2 KB")).toBeInTheDocument();
+      expect(within(sent).getByRole("button", { name: "Descargar informe.pdf" })).toBeInTheDocument();
+    });
+
+    it("permite quitar un archivo antes de enviar", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn() });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.upload(fileInput(), pdf());
+      await user.click(screen.getByRole("button", { name: "Quitar informe.pdf" }));
+
+      expect(screen.queryByText("informe.pdf")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /enviar/i })).toBeDisabled();
+    });
+
+    it("avisa cuando un archivo no está permitido y no lo adjunta", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn() });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.upload(fileInput(), new File(["MZ"], "instalador.exe", { type: "application/octet-stream" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("instalador.exe: ese tipo de archivo no está permitido.");
+      expect(screen.queryByRole("list", { name: "Archivos por enviar" })).not.toBeInTheDocument();
+    });
+
+    it("si el envío falla, reintentar vuelve a mandar los mismos archivos", async () => {
+      const sendMessage = vi
+        .fn()
+        .mockRejectedValueOnce(new ServerError("Sin conexión", 0))
+        .mockImplementationOnce((body) =>
+          Promise.resolve({ ...message(8, body, bruno), attachments: [attachment(12, "informe.pdf")] })
+        );
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+      const file = pdf();
+
+      await user.upload(fileInput(), file);
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Va el informe");
+      await user.keyboard("{Enter}");
+      await user.click(within(await screen.findByRole("alert")).getByRole("button", { name: /reintentar/i }));
+
+      await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+      expect(sendMessage).toHaveBeenLastCalledWith("Va el informe", [file]);
+    });
+
+    it("descarga un adjunto del historial con el token y muestra la vista previa de las imágenes", async () => {
+      localStorage.setItem(TOKEN_KEY, "token-123");
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(() => Promise.resolve(new Response(new Blob(["datos"]), { status: 200 })));
+      URL.createObjectURL = vi.fn(() => "blob:vista-previa");
+      URL.revokeObjectURL = vi.fn();
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      renderConversation({
+        loadMessages: () =>
+          Promise.resolve([
+            {
+              ...message(1, "Miren esto"),
+              attachments: [attachment(21, "foto.png", "image/png"), attachment(22, "informe.pdf")]
+            }
+          ]),
+        sendMessage: vi.fn()
+      });
+      const user = userEvent.setup();
+
+      expect(await screen.findByRole("img", { name: "foto.png" })).toHaveAttribute("src", "blob:vista-previa");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toMatch(/\/api\/v1\/attachments\/21$/);
+      expect(fetchSpy.mock.calls[0][1].headers.Authorization).toBe("Bearer token-123");
+
+      await user.click(screen.getByRole("button", { name: "Descargar informe.pdf" }));
+
+      await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
+      expect(fetchSpy.mock.calls[1][0]).toMatch(/\/api\/v1\/attachments\/22$/);
+      expect(clickSpy.mock.instances[0].download).toBe("informe.pdf");
+    });
+
+    it("responder a un mensaje solo con adjuntos cita el nombre de su primer archivo", async () => {
+      const sendMessage = vi.fn((body) => Promise.resolve(message(9, body, bruno)));
+      renderConversation({
+        loadMessages: () =>
+          Promise.resolve([{ ...message(1, ""), attachments: [attachment(31, "plan.pdf"), attachment(32, "anexo.pdf")] }]),
+        sendMessage
+      });
+      const user = userEvent.setup();
+      await screen.findByText("plan.pdf");
+
+      await user.click((await screen.findAllByRole("button", { name: "Responder" }))[0]);
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Lo reviso");
+      await user.keyboard("{Enter}");
+
+      expect(sendMessage).toHaveBeenCalledWith("> Ana Pérez: plan.pdf\nLo reviso");
+    });
+  });
+
+  describe("tiempo real", () => {
+    const realtimePath = "/ws/channels/1/";
+    const emit = (event) => act(() => FakeWebSocket.last.emit(event));
+
+    beforeEach(() => {
+      installFakeWebSocket();
+      localStorage.setItem(TOKEN_KEY, "token-123");
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("sin `realtimePath` no abre ninguna conexión", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn() });
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      expect(FakeWebSocket.instances).toHaveLength(0);
+    });
+
+    it("muestra los mensajes de otras personas apenas llegan, sin recargar", async () => {
+      const loadMessages = vi.fn(() => Promise.resolve([message(1, "Hola equipo")]));
+      renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath });
+      await screen.findByText("Hola equipo");
+      act(() => FakeWebSocket.last.open());
+      await waitFor(() => expect(loadMessages).toHaveBeenCalledTimes(2));
+
+      emit({ event: "message.created", message: message(2, "Llegué recién") });
+      emit({ event: "message.created", message: message(2, "Llegué recién") });
+
+      expect(await screen.findByText("Llegué recién")).toBeInTheDocument();
+      expect(screen.getAllByText("Llegué recién")).toHaveLength(1);
+      expect(loadMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it("quita los mensajes que alguien borra", async () => {
+      renderConversation({
+        loadMessages: () => Promise.resolve([message(1, "Hola equipo"), message(2, "Me equivoqué")]),
+        sendMessage: vi.fn(),
+        realtimePath
+      });
+      await screen.findByText("Me equivoqué");
+
+      emit({ event: "message.deleted", message_id: 2 });
+
+      await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+      expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+    });
+
+    it("no duplica el mensaje propio si el evento llega antes que la respuesta de la API", async () => {
+      const pending = deferred();
+      renderConversation({
+        loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
+        sendMessage: () => pending.promise,
+        realtimePath
+      });
+      const user = userEvent.setup();
+      await screen.findByText("Hola equipo");
+
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Ya voy");
+      await user.keyboard("{Enter}");
+      emit({ event: "message.created", message: message(9, "Ya voy", bruno) });
+
+      expect(screen.queryByText("Enviando…")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Ya voy")).toHaveLength(1);
+
+      await act(async () => pending.resolve(message(9, "Ya voy", bruno)));
+
+      expect(screen.getAllByText("Ya voy")).toHaveLength(1);
+    });
+
+    it("aplica los eventos que llegan mientras todavía carga el historial", async () => {
+      const pending = deferred();
+      renderConversation({ loadMessages: () => pending.promise, sendMessage: vi.fn(), realtimePath });
+
+      emit({ event: "message.created", message: message(2, "Justo a tiempo") });
+      await act(async () => pending.resolve([message(1, "Hola equipo")]));
+
+      expect(await screen.findByText("Justo a tiempo")).toBeInTheDocument();
+      expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+    });
+
+    it("avisa cuando se corta la conexión y al volver recupera lo que se perdió", async () => {
+      const loadMessages = vi
+        .fn()
+        .mockResolvedValueOnce([message(1, "Hola equipo")])
+        .mockResolvedValue([message(1, "Hola equipo"), message(2, "Mientras no estabas")]);
+      renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath });
+      await screen.findByText("Hola equipo");
+
+      act(() => FakeWebSocket.last.drop());
+      expect(screen.getByText(/reconectando/i)).toBeInTheDocument();
+
+      await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2), { timeout: 2000 });
+      act(() => FakeWebSocket.last.open());
+
+      expect(await screen.findByText("Mientras no estabas")).toBeInTheDocument();
+      expect(screen.queryByText(/reconectando/i)).not.toBeInTheDocument();
+      expect(screen.queryByText("Cargando mensajes...")).not.toBeInTheDocument();
+    });
+
+    it("si se pierde el acceso vuelve a pedir el historial para mostrar el motivo", async () => {
+      const loadMessages = vi
+        .fn()
+        .mockResolvedValueOnce([message(1, "Hola equipo")])
+        .mockRejectedValue(new ServerError("No encontrado", 404));
+      renderConversation({
+        loadMessages,
+        sendMessage: vi.fn(),
+        realtimePath,
+        describeError: () => "No tenés acceso a los mensajes de este canal."
+      });
+      await screen.findByText("Hola equipo");
+
+      act(() => FakeWebSocket.last.drop(4404));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("No tenés acceso a los mensajes de este canal.");
+      expect(FakeWebSocket.instances).toHaveLength(1);
+    });
+
+    it("avisa con `onAccessLost` en vez de recargar cuando se pierde el acceso", async () => {
+      const loadMessages = vi.fn(() => Promise.resolve([message(1, "Hola equipo")]));
+      const onAccessLost = vi.fn();
+      renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath, onAccessLost });
+      await screen.findByText("Hola equipo");
+
+      act(() => FakeWebSocket.last.drop(4404));
+
+      expect(onAccessLost).toHaveBeenCalledTimes(1);
+      expect(loadMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it("muestra las acciones del encabezado que recibe", async () => {
+      renderConversation({
+        loadMessages: () => Promise.resolve([]),
+        sendMessage: vi.fn(),
+        headerActions: <button type="button">Renombrar</button>
+      });
+
+      expect(await screen.findByRole("button", { name: "Renombrar" })).toBeInTheDocument();
+    });
+
+    it("cierra la conexión al salir de la conversación", async () => {
+      const { unmount } = renderConversation({
+        loadMessages: () => Promise.resolve([]),
+        sendMessage: vi.fn(),
+        realtimePath
+      });
+      await screen.findByText(/todavía no hay mensajes/i);
+      const socket = FakeWebSocket.last;
+
+      unmount();
+
+      expect(socket.closed).toBe(true);
+    });
+    it("reconoce el eco de un mensaje propio con adjuntos y no lo duplica", async () => {
+      const pending = deferred();
+      const sent = { ...message(10, "", bruno), attachments: [{ id: 31, filename: "informe.pdf", content_type: "application/pdf", byte_size: 8, url: "/api/v1/attachments/31" }] };
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: () => pending.promise, realtimePath });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.upload(screen.getByLabelText("Elegir archivos para adjuntar"), new File(["%PDF"], "informe.pdf", { type: "application/pdf" }));
+      await user.click(screen.getByRole("button", { name: /enviar/i }));
+      emit({ event: "message.created", message: sent });
+
+      expect(await screen.findAllByText("informe.pdf")).toHaveLength(1);
+      expect(screen.queryByText("Enviando…")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Descargar informe.pdf")).toBeInTheDocument();
+
+      await act(async () => pending.resolve(sent));
+
+      expect(screen.getAllByText("informe.pdf")).toHaveLength(1);
     });
   });
 

@@ -8,3 +8,4 @@ ignore = ["S101", "S105", "S106"]
 
 [lint.per-file-ignores]
 "tests/**" = ["S"]
+"config/asgi.py" = ["E402"]

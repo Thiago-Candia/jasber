@@ -9,16 +9,12 @@ import TypingIndicator from "./TypingIndicator";
 const SNIPPET_LENGTH = 80;
 
 const buildSnippet = (body = "") => {
-  // Si el mensaje ya era una respuesta, se cita solo lo que escribió la persona.
   const text = body.replace(/^> [^\n]*\n/, "");
   const firstLine = text.split("\n")[0];
 
   return firstLine.length > SNIPPET_LENGTH ? `${firstLine.slice(0, SNIPPET_LENGTH)}…` : firstLine;
 };
 
-// `currentUser`: quien escribe (se usa para mostrar sus mensajes enviándose y sus reacciones).
-// `storageKey`: identifica la conversación para recordar qué mensajes ya viste y las reacciones.
-// `typingNames`: nombres de quienes están escribiendo (hoy nadie lo informa; ver TypingIndicator).
 const Conversation = ({
   title,
   subtitle,
@@ -28,14 +24,19 @@ const Conversation = ({
   describeError,
   currentUser,
   storageKey,
+  realtimePath,
+  onAccessLost,
+  headerActions = null,
   typingNames = []
 }) => {
   const titleId = useId();
   const currentUserId = currentUser?.id ?? null;
-  const { status, messages, error, reload, send, retry, discard } = useMessages({
+  const { status, messages, error, reload, send, retry, discard, connection } = useMessages({
     loadMessages,
     sendMessage,
-    currentUser
+    currentUser,
+    realtimePath,
+    onAccessLost
   });
   const { reactions, toggle } = useReactions(storageKey, currentUserId);
   const [lastSeen] = useState(() => readLastSeen(storageKey));
@@ -48,24 +49,32 @@ const Conversation = ({
   const handleReply = useCallback((message) => {
     const sender = message.sender || {};
 
-    setReplyTo({ name: sender.name || sender.email || "Usuario", snippet: buildSnippet(message.body) });
+    const snippet = buildSnippet(message.body) || message.attachments?.[0]?.filename || "Archivo adjunto";
+
+    setReplyTo({ name: sender.name || sender.email || "Usuario", snippet });
   }, []);
 
-  const handleSend = (body) => {
+  const handleSend = (body, files = []) => {
     const text = replyTo ? `> ${replyTo.name}: ${replyTo.snippet}\n${body}` : body;
 
     setReplyTo(null);
 
-    return send(text);
+    return send(text, files);
   };
 
   return (
     <section className="conversation" aria-labelledby={titleId}>
       <header className="conversation__header">
-        <h1 id={titleId} className="conversation__title">
-          {title}
-        </h1>
-        {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
+        <div className="conversation__heading">
+          <h1 id={titleId} className="conversation__title">
+            {title}
+          </h1>
+          {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
+          <p className="conversation__connection" role="status">
+            {connection === "reconnecting" && "Sin conexión en vivo. Reconectando…"}
+          </p>
+        </div>
+        {headerActions && <div className="conversation__actions">{headerActions}</div>}
       </header>
       <MessageList
         status={status}

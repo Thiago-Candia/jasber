@@ -43,8 +43,6 @@ const JumpToLatest = ({ unseen, onClick }) => (
   </m.button>
 );
 
-// Lista ya cargada y con mensajes. Se monta recién cuando hay datos: así la posición inicial
-// (en el primer mensaje nuevo o al final) se decide una sola vez.
 const LoadedMessageList = ({
   messages,
   currentUserId,
@@ -79,7 +77,6 @@ const LoadedMessageList = ({
     if (added <= 0) return;
 
     if (messages[messages.length - 1].localStatus) {
-      // Escribiste vos: siempre te llevamos al mensaje nuevo.
       scrollToLatest();
     } else if (!atBottomRef.current) {
       setUnseen((count) => count + added);
@@ -115,7 +112,6 @@ const LoadedMessageList = ({
 
   return (
     <div className="message-list">
-      {/* Virtuoso necesita un contenedor con alto definido: este llena el espacio disponible. */}
       <div className="message-list__viewport">
         <Virtuoso
           ref={virtuosoRef}

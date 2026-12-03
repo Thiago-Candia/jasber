@@ -1,4 +1,3 @@
-
 :root {
   --color-bg: #f5f3ef;
   --color-surface: #fffdf9;
@@ -37,8 +36,6 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Tema oscuro: se activa con data-theme="dark" en <html> (ver ThemeContext). */
-
 :root[data-theme="dark"] {
   --color-bg: #1b1a17;
   --color-surface: #25231f;
@@ -65,8 +62,6 @@
 
   color-scheme: dark;
 }
-
-/* Transición breve al cambiar de tema (la agrega ThemeContext y la quita sola). */
 
 .theme-transition,
 .theme-transition *,
@@ -144,8 +139,6 @@ textarea {
   color: var(--color-muted);
 }
 
-/* Botones */
-
 .button {
   display: inline-flex;
   align-items: center;
@@ -194,6 +187,23 @@ textarea {
   background: var(--color-surface-muted);
 }
 
+.button--danger {
+  background: var(--color-danger);
+  color: var(--color-on-ink);
+}
+
+.button--danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+
+.button--danger-text {
+  color: var(--color-danger);
+}
+
+.button--danger-text:hover:not(:disabled) {
+  background: var(--color-danger-soft);
+}
+
 .button--small {
   min-height: 36px;
   padding: 0.35rem 0.8rem;
@@ -222,8 +232,6 @@ textarea {
 .icon-button:hover {
   background: var(--color-surface-muted);
 }
-
-/* Formularios */
 
 .form {
   display: flex;
@@ -338,8 +346,6 @@ textarea {
   min-width: 0;
 }
 
-/* Estados: carga, vacío, error */
-
 .state {
   display: flex;
   flex-direction: column;
@@ -383,8 +389,6 @@ textarea {
     animation-duration: 2.4s;
   }
 }
-
-/* Avatar */
 
 .avatar {
   flex-shrink: 0;
@@ -433,8 +437,6 @@ textarea {
   font-size: 1.2rem;
 }
 
-/* Modal */
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -478,8 +480,6 @@ textarea {
 .profile-email {
   word-break: break-all;
 }
-
-/* Marca y botón de usuario */
 
 .brand {
   display: inline-flex;

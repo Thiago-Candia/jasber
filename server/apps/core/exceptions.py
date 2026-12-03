@@ -1,5 +1,3 @@
-"""Todas las respuestas de error de la API tienen la forma `{"errors": ["..."]}`."""
-
 from django.core.exceptions import ObjectDoesNotExist
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.db import IntegrityError
@@ -40,7 +38,6 @@ def api_exception_handler(exc, context):
     if isinstance(exc, ValidationFailed):
         return errors_response(exc.errors, status.HTTP_422_UNPROCESSABLE_ENTITY)
     if isinstance(exc, IntegrityError):
-        # Dos requests simultáneas pasaron la validación previa (email o canal duplicado).
         return errors_response([CONFLICT], status.HTTP_422_UNPROCESSABLE_ENTITY)
 
     response = exception_handler(exc, context)
