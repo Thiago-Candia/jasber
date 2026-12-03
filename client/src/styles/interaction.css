@@ -825,6 +825,11 @@
     height: var(--touch-target);
   }
 
+  .button--small,
+  .jump-to-latest {
+    min-height: var(--touch-target);
+  }
+
   .message-actions {
     top: -1.5rem;
   }

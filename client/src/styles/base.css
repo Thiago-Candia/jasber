@@ -537,6 +537,8 @@ textarea {
   }
 
   .user-button {
+    justify-content: center;
+    min-width: var(--touch-target);
     padding: 0.25rem;
   }
 }

@@ -211,3 +211,29 @@
     width: 100%;
   }
 }
+
+@media (max-width: 400px) {
+  .page__main {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .auth-card,
+  .panel {
+    padding: 1rem;
+  }
+
+  .panel__lead {
+    min-width: 0;
+  }
+
+  .workspace-card {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .workspace-card__info {
+    width: 100%;
+  }
+}
