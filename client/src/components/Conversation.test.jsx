@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { FakeWebSocket, installFakeWebSocket } from "../test/FakeWebSocket";
 import { TestProviders } from "../test/TestProviders";
 import { TOKEN_KEY } from "../services";
 import { ServerError } from "../utils/errors";
@@ -387,6 +388,158 @@ describe("Conversation", () => {
       await user.keyboard("{Enter}");
 
       expect(sendMessage).toHaveBeenCalledWith("> Ana Pérez: plan.pdf\nLo reviso");
+    });
+  });
+
+  describe("tiempo real", () => {
+    const realtimePath = "/ws/channels/1/";
+    const emit = (event) => act(() => FakeWebSocket.last.emit(event));
+
+    beforeEach(() => {
+      installFakeWebSocket();
+      localStorage.setItem(TOKEN_KEY, "token-123");
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("sin `realtimePath` no abre ninguna conexión", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn() });
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      expect(FakeWebSocket.instances).toHaveLength(0);
+    });
+
+    it("muestra los mensajes de otras personas apenas llegan, sin recargar", async () => {
+      const loadMessages = vi.fn(() => Promise.resolve([message(1, "Hola equipo")]));
+      renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath });
+      await screen.findByText("Hola equipo");
+      act(() => FakeWebSocket.last.open());
+      await waitFor(() => expect(loadMessages).toHaveBeenCalledTimes(2));
+
+      emit({ event: "message.created", message: message(2, "Llegué recién") });
+      emit({ event: "message.created", message: message(2, "Llegué recién") });
+
+      expect(await screen.findByText("Llegué recién")).toBeInTheDocument();
+      expect(screen.getAllByText("Llegué recién")).toHaveLength(1);
+      expect(loadMessages).toHaveBeenCalledTimes(2);
+    });
+
+    it("quita los mensajes que alguien borra", async () => {
+      renderConversation({
+        loadMessages: () => Promise.resolve([message(1, "Hola equipo"), message(2, "Me equivoqué")]),
+        sendMessage: vi.fn(),
+        realtimePath
+      });
+      await screen.findByText("Me equivoqué");
+
+      emit({ event: "message.deleted", message_id: 2 });
+
+      await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+      expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+    });
+
+    it("no duplica el mensaje propio si el evento llega antes que la respuesta de la API", async () => {
+      const pending = deferred();
+      renderConversation({
+        loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
+        sendMessage: () => pending.promise,
+        realtimePath
+      });
+      const user = userEvent.setup();
+      await screen.findByText("Hola equipo");
+
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Ya voy");
+      await user.keyboard("{Enter}");
+      emit({ event: "message.created", message: message(9, "Ya voy", bruno) });
+
+      expect(screen.queryByText("Enviando…")).not.toBeInTheDocument();
+      expect(screen.getAllByText("Ya voy")).toHaveLength(1);
+
+      await act(async () => pending.resolve(message(9, "Ya voy", bruno)));
+
+      expect(screen.getAllByText("Ya voy")).toHaveLength(1);
+    });
+
+    it("aplica los eventos que llegan mientras todavía carga el historial", async () => {
+      const pending = deferred();
+      renderConversation({ loadMessages: () => pending.promise, sendMessage: vi.fn(), realtimePath });
+
+      emit({ event: "message.created", message: message(2, "Justo a tiempo") });
+      await act(async () => pending.resolve([message(1, "Hola equipo")]));
+
+      expect(await screen.findByText("Justo a tiempo")).toBeInTheDocument();
+      expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+    });
+
+    it("avisa cuando se corta la conexión y al volver recupera lo que se perdió", async () => {
+      const loadMessages = vi
+        .fn()
+        .mockResolvedValueOnce([message(1, "Hola equipo")])
+        .mockResolvedValue([message(1, "Hola equipo"), message(2, "Mientras no estabas")]);
+      renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath });
+      await screen.findByText("Hola equipo");
+
+      act(() => FakeWebSocket.last.drop());
+      expect(screen.getByText(/reconectando/i)).toBeInTheDocument();
+
+      await waitFor(() => expect(FakeWebSocket.instances).toHaveLength(2), { timeout: 2000 });
+      act(() => FakeWebSocket.last.open());
+
+      expect(await screen.findByText("Mientras no estabas")).toBeInTheDocument();
+      expect(screen.queryByText(/reconectando/i)).not.toBeInTheDocument();
+      expect(screen.queryByText("Cargando mensajes...")).not.toBeInTheDocument();
+    });
+
+    it("si se pierde el acceso vuelve a pedir el historial para mostrar el motivo", async () => {
+      const loadMessages = vi
+        .fn()
+        .mockResolvedValueOnce([message(1, "Hola equipo")])
+        .mockRejectedValue(new ServerError("No encontrado", 404));
+      renderConversation({
+        loadMessages,
+        sendMessage: vi.fn(),
+        realtimePath,
+        describeError: () => "No tenés acceso a los mensajes de este canal."
+      });
+      await screen.findByText("Hola equipo");
+
+      act(() => FakeWebSocket.last.drop(4404));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent("No tenés acceso a los mensajes de este canal.");
+      expect(FakeWebSocket.instances).toHaveLength(1);
+    });
+
+    it("cierra la conexión al salir de la conversación", async () => {
+      const { unmount } = renderConversation({
+        loadMessages: () => Promise.resolve([]),
+        sendMessage: vi.fn(),
+        realtimePath
+      });
+      await screen.findByText(/todavía no hay mensajes/i);
+      const socket = FakeWebSocket.last;
+
+      unmount();
+
+      expect(socket.closed).toBe(true);
+    });
+    it("reconoce el eco de un mensaje propio con adjuntos y no lo duplica", async () => {
+      const pending = deferred();
+      const sent = { ...message(10, "", bruno), attachments: [{ id: 31, filename: "informe.pdf", content_type: "application/pdf", byte_size: 8, url: "/api/v1/attachments/31" }] };
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: () => pending.promise, realtimePath });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.upload(screen.getByLabelText("Elegir archivos para adjuntar"), new File(["%PDF"], "informe.pdf", { type: "application/pdf" }));
+      await user.click(screen.getByRole("button", { name: /enviar/i }));
+      emit({ event: "message.created", message: sent });
+
+      expect(await screen.findAllByText("informe.pdf")).toHaveLength(1);
+      expect(screen.queryByText("Enviando…")).not.toBeInTheDocument();
+      expect(screen.getByLabelText("Descargar informe.pdf")).toBeInTheDocument();
+
+      await act(async () => pending.resolve(sent));
+
+      expect(screen.getAllByText("informe.pdf")).toHaveLength(1);
     });
   });
 
