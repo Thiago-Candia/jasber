@@ -24,14 +24,16 @@ const Conversation = ({
   describeError,
   currentUser,
   storageKey,
+  realtimePath,
   typingNames = []
 }) => {
   const titleId = useId();
   const currentUserId = currentUser?.id ?? null;
-  const { status, messages, error, reload, send, retry, discard } = useMessages({
+  const { status, messages, error, reload, send, retry, discard, connection } = useMessages({
     loadMessages,
     sendMessage,
-    currentUser
+    currentUser,
+    realtimePath
   });
   const { reactions, toggle } = useReactions(storageKey, currentUserId);
   const [lastSeen] = useState(() => readLastSeen(storageKey));
@@ -64,6 +66,9 @@ const Conversation = ({
           {title}
         </h1>
         {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
+        <p className="conversation__connection" role="status">
+          {connection === "reconnecting" && "Sin conexión en vivo. Reconectando…"}
+        </p>
       </header>
       <MessageList
         status={status}

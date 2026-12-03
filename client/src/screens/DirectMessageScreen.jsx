@@ -29,6 +29,7 @@ const DirectMessageScreen = () => {
       placeholder={`Escribe un mensaje a ${member.name}`}
       loadMessages={() => directMessageService.getMessages(workspace.id, member.id)}
       sendMessage={(body, files) => directMessageService.sendMessage(workspace.id, member.id, body, files)}
+      realtimePath={directMessageService.realtimePath(workspace.id, member.id)}
     />
   );
 };

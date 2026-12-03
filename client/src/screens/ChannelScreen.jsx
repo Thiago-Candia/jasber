@@ -35,6 +35,7 @@ const ChannelScreen = () => {
       placeholder={`Escribe un mensaje en #${channel.name}`}
       loadMessages={() => channelService.getMessages(channel.id)}
       sendMessage={(body, files) => channelService.sendMessage(channel.id, body, files)}
+      realtimePath={channelService.realtimePath(channel.id)}
       describeError={describeChannelError}
     />
   );

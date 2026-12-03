@@ -205,6 +205,15 @@
   overflow-wrap: anywhere;
 }
 
+.conversation__connection {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.conversation__connection:empty {
+  display: none;
+}
+
 .message-list {
   position: relative;
   flex: 1;
