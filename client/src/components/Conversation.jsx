@@ -44,15 +44,17 @@ const Conversation = ({
   const handleReply = useCallback((message) => {
     const sender = message.sender || {};
 
-    setReplyTo({ name: sender.name || sender.email || "Usuario", snippet: buildSnippet(message.body) });
+    const snippet = buildSnippet(message.body) || message.attachments?.[0]?.filename || "Archivo adjunto";
+
+    setReplyTo({ name: sender.name || sender.email || "Usuario", snippet });
   }, []);
 
-  const handleSend = (body) => {
+  const handleSend = (body, files = []) => {
     const text = replyTo ? `> ${replyTo.name}: ${replyTo.snippet}\n${body}` : body;
 
     setReplyTo(null);
 
-    return send(text);
+    return send(text, files);
   };
 
   return (

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef } from "react";
+import { localAttachments } from "../utils/attachments";
 import { errorMessage } from "../utils/errors";
 import { useResource } from "./useResource";
 
@@ -18,9 +19,9 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser }) => {
   const messages = Array.isArray(data) ? data : [];
 
   const deliver = useCallback(
-    async (body, clientId) => {
+    async (body, files, clientId) => {
       try {
-        const saved = await sendRef.current(body);
+        const saved = await (files.length > 0 ? sendRef.current(body, files) : sendRef.current(body));
 
         setData((previous) => {
           const list = previous ?? [];
@@ -44,12 +45,14 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser }) => {
   );
 
   const send = useCallback(
-    (body) => {
+    (body, files = []) => {
       const clientId = newClientId();
       const draft = {
         id: clientId,
         clientId,
         body,
+        files,
+        attachments: localAttachments(files, clientId),
         created_at: new Date().toISOString(),
         sender: userRef.current ?? null,
         localStatus: "sending"
@@ -57,7 +60,7 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser }) => {
 
       setData((previous) => [...(previous ?? []), draft]);
 
-      return deliver(body, clientId);
+      return deliver(body, files, clientId);
     },
     [setData, deliver]
   );
@@ -70,7 +73,7 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser }) => {
         )
       );
 
-      return deliver(message.body, message.clientId);
+      return deliver(message.body, message.files ?? [], message.clientId);
     },
     [setData, deliver]
   );
