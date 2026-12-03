@@ -161,6 +161,20 @@
   background: var(--color-accent-soft);
 }
 
+.sidebar__footer {
+  display: none;
+}
+
+.sidebar__footer .sidebar-link {
+  width: 100%;
+  min-height: var(--touch-target);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .welcome {
   display: flex;
   flex-direction: column;
@@ -420,6 +434,66 @@
 
   .message {
     padding: 0.15rem 1rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .workspace__topbar {
+    gap: 0.25rem;
+    padding: 0.4rem 0.5rem;
+  }
+
+  .workspace__topbar .brand,
+  .workspace__topbar .theme-toggle {
+    display: none;
+  }
+
+  .conversation__header {
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .conversation__header,
+  .composer {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .message {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .composer__box {
+    gap: 0.25rem;
+    padding: 0.25rem;
+  }
+
+  .conversation__heading {
+    flex: 1 1 10rem;
+  }
+
+  .sidebar__footer {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .workspace__name {
+    flex-shrink: 0;
+    padding: 0 0.4rem;
+  }
+
+  .workspace__name span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 

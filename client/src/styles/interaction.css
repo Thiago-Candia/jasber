@@ -789,8 +789,12 @@
 
 @media (max-width: 768px) {
   .search-trigger {
+    justify-content: center;
+    flex-shrink: 0;
+    width: var(--touch-target);
     min-width: 0;
-    padding: 0 0.6rem;
+    min-height: var(--touch-target);
+    padding: 0;
   }
 
   .search-trigger__text,
@@ -808,6 +812,26 @@
 
   .unread-divider {
     margin: 0.75rem 1rem 0;
+  }
+}
+
+@media (max-width: 768px), (pointer: coarse) {
+  .message-actions__button,
+  .composer__attach,
+  .composer__send,
+  .composer__file-remove,
+  .attachment__download {
+    width: var(--touch-target);
+    height: var(--touch-target);
+  }
+
+  .button--small,
+  .jump-to-latest {
+    min-height: var(--touch-target);
+  }
+
+  .message-actions {
+    top: -1.5rem;
   }
 }
 

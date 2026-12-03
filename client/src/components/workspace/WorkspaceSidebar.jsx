@@ -1,9 +1,10 @@
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { NavLink } from "react-router-dom";
+import { Link, NavLink } from "react-router-dom";
 import Avatar from "../Avatar";
 import PresenceDot from "../PresenceDot";
 import { ErrorState, SidebarSkeleton } from "../StatusView";
 import UnreadBadge from "../UnreadBadge";
+import { useTheme } from "../../context/ThemeContext";
 import SidebarSection from "./SidebarSection";
 
 const navClass = ({ isActive }) => `sidebar-link ${isActive ? "sidebar-link--active" : ""}`;
@@ -22,6 +23,7 @@ const WorkspaceSidebar = ({
 }) => {
   const [channelListRef] = useAutoAnimate(ANIMATION);
   const [memberListRef] = useAutoAnimate(ANIMATION);
+  const { theme, toggleTheme } = useTheme();
   const members = [...(workspace.members ?? [])].sort((a, b) => (a.id === currentUser?.id ? -1 : b.id === currentUser?.id ? 1 : 0));
 
   return (
@@ -73,6 +75,15 @@ const WorkspaceSidebar = ({
           Ver miembros
         </button>
       </SidebarSection>
+
+      <div className="sidebar__footer">
+        <Link to="/home" className="sidebar-link">
+          Mis espacios
+        </Link>
+        <button type="button" className="sidebar-link" onClick={toggleTheme}>
+          {theme === "dark" ? "Cambiar a tema claro" : "Cambiar a tema oscuro"}
+        </button>
+      </div>
     </nav>
   );
 };

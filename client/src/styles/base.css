@@ -220,6 +220,7 @@ textarea {
   justify-content: center;
   width: var(--touch-target);
   height: var(--touch-target);
+  flex-shrink: 0;
   padding: 0;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
@@ -451,6 +452,7 @@ textarea {
 .modal {
   width: min(100%, 480px);
   max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
   overflow-y: auto;
   border-radius: var(--radius-lg);
   background: var(--color-surface);
@@ -535,6 +537,8 @@ textarea {
   }
 
   .user-button {
+    justify-content: center;
+    min-width: var(--touch-target);
     padding: 0.25rem;
   }
 }
