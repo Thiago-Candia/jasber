@@ -10,7 +10,7 @@ const describeChannelError = (error) =>
 
 const ChannelScreen = () => {
   const { channel_id: channelId } = useParams();
-  const { channels, workspace, user } = useOutletContext();
+  const { channels, workspace, user, isOwner, openChannelModal, onAccessLost } = useOutletContext();
 
   if (channels.status === "loading") return <MessageListSkeleton>Cargando canal...</MessageListSkeleton>;
   if (channels.status === "error") return <ErrorState error={channels.error} onRetry={channels.reload} />;
@@ -34,8 +34,32 @@ const ChannelScreen = () => {
       subtitle="Canal del espacio de trabajo"
       placeholder={`Escribe un mensaje en #${channel.name}`}
       loadMessages={() => channelService.getMessages(channel.id)}
-      sendMessage={(body) => channelService.sendMessage(channel.id, body)}
+      sendMessage={(body, files) => channelService.sendMessage(channel.id, body, files)}
+      realtimePath={channelService.realtimePath(channel.id)}
+      onAccessLost={onAccessLost}
       describeError={describeChannelError}
+      headerActions={
+        isOwner && (
+          <>
+            <button
+              type="button"
+              className="button button--ghost button--small"
+              aria-label={`Renombrar #${channel.name}`}
+              onClick={() => openChannelModal("rename-channel", channel)}
+            >
+              Renombrar
+            </button>
+            <button
+              type="button"
+              className="button button--ghost button--small button--danger-text"
+              aria-label={`Borrar #${channel.name}`}
+              onClick={() => openChannelModal("delete-channel", channel)}
+            >
+              Borrar
+            </button>
+          </>
+        )
+      }
     />
   );
 };

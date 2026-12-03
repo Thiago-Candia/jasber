@@ -7,7 +7,6 @@ from apps.core.validation import BLANK, INCLUSION, TAKEN, Errors, is_blank, too_
 
 
 def generate_invite_token():
-    # Equivale a SecureRandom.urlsafe_base64(16).
     return secrets.token_urlsafe(16)
 
 

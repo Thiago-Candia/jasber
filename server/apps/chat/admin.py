@@ -28,8 +28,6 @@ class AttachmentInline(admin.TabularInline):
 
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
-    """Como en el back-office Rails: listado, detalle y borrado (sin alta ni edición)."""
-
     list_display = ["id", "short_body", "user", "channel", "created_at"]
     list_select_related = ["user", "channel"]
     search_fields = ["body"]

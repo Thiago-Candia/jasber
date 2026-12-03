@@ -1,9 +1,3 @@
-"""Mensajes de validación con el mismo texto que Rails + rails-i18n (locale `es`).
-
-El frontend muestra `errors` tal cual, así que mantenemos el formato
-"<Atributo> <mensaje>" de `errors.full_messages`.
-"""
-
 BLANK = "no puede estar en blanco"
 TAKEN = "ya está en uso"
 INVALID = "no es válido"
@@ -19,8 +13,6 @@ def too_long(count):
 
 
 class ValidationFailed(Exception):
-    """Se traduce a 422 `{"errors": [...]}` en el exception handler."""
-
     def __init__(self, errors):
         super().__init__("; ".join(errors))
         self.errors = list(errors)

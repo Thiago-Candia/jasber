@@ -4,8 +4,6 @@ import i18n from "@emoji-mart/data/i18n/es.json";
 import { useEffect, useRef } from "react";
 import { useTheme } from "../context/ThemeContext";
 
-// Selector de emojis (emoji-mart). Se carga con React.lazy porque pesa bastante.
-// `@emoji-mart/react` todavía no soporta React 19, así que se monta el Picker a mano.
 const EmojiPicker = ({ onSelect }) => {
   const { theme } = useTheme();
   const containerRef = useRef(null);

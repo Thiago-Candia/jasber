@@ -7,14 +7,23 @@ import Modal from "../Modal";
 
 const buildInviteLink = (inviteToken) => `${window.location.origin}/join/${inviteToken}`;
 
-const InviteModal = ({ workspace, onClose }) => {
+const InviteModal = ({ workspace, canRegenerate = false, onClose }) => {
   const linkRef = useRef(null);
   const [link, setLink] = useState(null);
   const { submit, pending, error } = useSubmit(workspaceService.createInvite);
+  const regeneration = useSubmit(workspaceService.regenerateInvite);
 
   const handleGenerate = async () => {
     const result = await submit(workspace.id);
     if (result.ok) setLink(buildInviteLink(result.data.invite_token));
+  };
+
+  const handleRegenerate = async () => {
+    const result = await regeneration.submit(workspace.id);
+    if (!result.ok) return;
+
+    setLink(buildInviteLink(result.data.invite_token));
+    toast.success("Link regenerado. El anterior ya no funciona.");
   };
 
   const handleCopy = async () => {
@@ -53,13 +62,26 @@ const InviteModal = ({ workspace, onClose }) => {
                 </button>
               </div>
             </div>
+            {canRegenerate && (
+              <div className="invite__regenerate">
+                <p className="field__hint">Si el link llegó a quien no debía, regeneralo: el anterior deja de funcionar.</p>
+                <button
+                  type="button"
+                  className="button button--secondary button--small"
+                  onClick={handleRegenerate}
+                  disabled={regeneration.pending}
+                >
+                  {regeneration.pending ? "Regenerando..." : "Regenerar link"}
+                </button>
+              </div>
+            )}
           </>
         ) : (
           <button type="button" className="button button--primary" onClick={handleGenerate} disabled={pending}>
             {pending ? "Generando..." : "Generar link de invitación"}
           </button>
         )}
-        <FormError error={error} />
+        <FormError error={error || regeneration.error} />
       </div>
     </Modal>
   );

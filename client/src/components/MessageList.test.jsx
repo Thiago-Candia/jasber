@@ -4,8 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TestProviders } from "../test/TestProviders";
 import MessageList from "./MessageList";
 
-// Virtuoso depende de medidas reales del navegador. Acá se reemplaza por una lista simple que
-// expone las props que usa MessageList, para poder simular "estoy abajo / arriba" y el scroll.
 const mock = vi.hoisted(() => ({ props: null, scrollToIndex: null }));
 
 vi.mock("react-virtuoso", async () => {
@@ -24,7 +22,6 @@ vi.mock("react-virtuoso", async () => {
     );
   });
 
-  // TestProviders también importa el contexto de prueba de Virtuoso: acá no hace falta, pero debe existir.
   return { Virtuoso, VirtuosoMockContext: React.createContext(undefined) };
 });
 

@@ -1,21 +1,25 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import Avatar from "../components/Avatar";
 import Brand from "../components/Brand";
+import ConfirmDialog from "../components/ConfirmDialog";
 import { ErrorState, LoadingState } from "../components/StatusView";
 import UserButton from "../components/UserButton";
 import CreateChannelModal from "../components/workspace/CreateChannelModal";
 import InviteModal from "../components/workspace/InviteModal";
+import MembersModal from "../components/workspace/MembersModal";
+import RenameChannelModal from "../components/workspace/RenameChannelModal";
+import WorkspaceSettingsModal from "../components/workspace/WorkspaceSettingsModal";
 import WorkspaceSidebar from "../components/workspace/WorkspaceSidebar";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkspaces } from "../context/WorkspaceContext";
 import { useCommandShortcut } from "../hooks/useCommandShortcut";
 import { useResource } from "../hooks/useResource";
-import { channelService } from "../services";
+import { channelService, workspaceService } from "../services";
 import { sameId } from "../utils/format";
+import { isWorkspaceOwner } from "../utils/permissions";
 
-// La paleta no va en el primer paquete: se baja en un rato libre, o al acercarse al botón de buscar.
 const loadCommandPalette = () => import("../components/CommandPalette");
 const CommandPalette = lazy(loadCommandPalette);
 
@@ -25,18 +29,32 @@ const WorkspaceScreen = () => {
   const { workspace_id: workspaceId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, workspaces, status, error, reload } = useWorkspaces();
+  const { user, workspaces, status, error, reload, addWorkspace, removeWorkspace } = useWorkspaces();
   const workspace = workspaces.find((item) => sameId(item.id, workspaceId));
   const channels = useResource(() => channelService.getByWorkspace(workspaceId), workspaceId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [openModal, setOpenModal] = useState(null);
-  // null: nunca se abrió (no se carga); "open" / "closed": ya se cargó.
+  const [modal, setModal] = useState(null);
   const [palette, setPalette] = useState(null);
   const { theme, toggleTheme } = useTheme();
-  const { setData: setChannels } = channels;
+  const { setData: setChannels, reload: reloadChannels } = channels;
+  const isOwner = isWorkspaceOwner(workspace, user);
+  const workspaceName = workspace?.name;
+  const openModal = modal?.type ?? null;
+  const setOpenModal = useCallback((type) => setModal(type ? { type } : null), []);
+  const openChannelModal = useCallback((type, channel) => setModal({ type, channel }), []);
+  const deletingRef = useRef(false);
 
-  // Descargas en segundo plano, fuera del camino crítico: así Ctrl+K y el selector de emojis
-  // abren al instante la primera vez.
+  const runDeletion = useCallback(async (action) => {
+    deletingRef.current = true;
+
+    try {
+      return await action();
+    } catch (caught) {
+      deletingRef.current = false;
+      throw caught;
+    }
+  }, []);
+
   useEffect(() => {
     const ids = [
       window.setTimeout(loadCommandPalette, 1500),
@@ -51,6 +69,7 @@ const WorkspaceScreen = () => {
 
   useEffect(() => {
     setIsSidebarOpen(false);
+    deletingRef.current = false;
   }, [location.pathname]);
 
   const handleChannelCreated = useCallback(
@@ -60,8 +79,73 @@ const WorkspaceScreen = () => {
       toast.success(`Canal #${channel.name} creado.`);
       navigate(`/workspace/${workspaceId}/channel/${channel.id}`);
     },
-    [setChannels, navigate, workspaceId]
+    [setChannels, setOpenModal, navigate, workspaceId]
   );
+
+  const handleChannelRenamed = useCallback(
+    (channel) => {
+      setChannels((previous) => (previous ?? []).map((item) => (item.id === channel.id ? channel : item)));
+      setOpenModal(null);
+      toast.success(`El canal ahora se llama #${channel.name}.`);
+    },
+    [setChannels, setOpenModal]
+  );
+
+  const handleChannelDeleted = useCallback(
+    (channel) => {
+      const remaining = (channels.data ?? []).filter((item) => item.id !== channel.id);
+
+      setChannels(remaining);
+      setOpenModal(null);
+      toast.success(`Canal #${channel.name} borrado.`);
+      navigate(remaining[0] ? `/workspace/${workspaceId}/channel/${remaining[0].id}` : `/workspace/${workspaceId}`, {
+        replace: true
+      });
+    },
+    [channels.data, setChannels, setOpenModal, navigate, workspaceId]
+  );
+
+  const handleWorkspaceSaved = useCallback(
+    (saved) => {
+      addWorkspace(saved);
+      setOpenModal(null);
+      toast.success("Espacio de trabajo actualizado.");
+    },
+    [addWorkspace, setOpenModal]
+  );
+
+  const leaveWorkspace = useCallback(
+    (message) => {
+      removeWorkspace(Number(workspaceId));
+      toast.info(message);
+      navigate("/home", { replace: true });
+    },
+    [removeWorkspace, navigate, workspaceId]
+  );
+
+  const handleMembersChange = useCallback(
+    (members) => {
+      if (workspace) addWorkspace({ ...workspace, members });
+    },
+    [workspace, addWorkspace]
+  );
+
+  const handleAccessLost = useCallback(async () => {
+    if (deletingRef.current) return;
+
+    try {
+      addWorkspace(await workspaceService.get(workspaceId));
+    } catch (caught) {
+      if (caught?.status === 404) {
+        leaveWorkspace(`Ya no tenés acceso a ${workspaceName ?? "ese espacio de trabajo"}.`);
+        return;
+      }
+    }
+
+    reloadChannels();
+    toast.info("Esa conversación ya no está disponible.");
+    navigate(`/workspace/${workspaceId}`, { replace: true });
+  }, [addWorkspace, leaveWorkspace, reloadChannels, navigate, workspaceId, workspaceName]);
 
   if (status === "loading") {
     return (
@@ -113,6 +197,21 @@ const WorkspaceScreen = () => {
           <Avatar name={workspace.name} src={workspace.image_url} size="sm" shape="square" />
           <span>{workspace.name}</span>
         </Link>
+        {isOwner && (
+          <button
+            type="button"
+            className="icon-button workspace__settings"
+            aria-label="Configurar el espacio de trabajo"
+            onClick={() => setOpenModal("settings")}
+          >
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+              <path
+                fill="currentColor"
+                d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5L19.4 13ZM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7Z"
+              />
+            </svg>
+          </button>
+        )}
         <button type="button" className="search-trigger" onClick={openPalette}
           onPointerEnter={loadCommandPalette}
           aria-label="Buscar canales y personas (Ctrl+K)"
@@ -160,12 +259,23 @@ const WorkspaceScreen = () => {
           isOpen={isSidebarOpen}
           onCreateChannel={() => setOpenModal("channel")}
           onInvite={() => setOpenModal("invite")}
+          onShowMembers={() => setOpenModal("members")}
         />
         {isSidebarOpen && (
           <div className="workspace__scrim" aria-hidden="true" onClick={() => setIsSidebarOpen(false)} />
         )}
         <main className="workspace__main">
-          <Outlet context={{ workspace, channels, user, openCreateChannel: () => setOpenModal("channel") }} />
+          <Outlet
+            context={{
+              workspace,
+              channels,
+              user,
+              isOwner,
+              openCreateChannel: () => setOpenModal("channel"),
+              openChannelModal,
+              onAccessLost: handleAccessLost
+            }}
+          />
         </main>
       </div>
 
@@ -176,7 +286,59 @@ const WorkspaceScreen = () => {
           onClose={() => setOpenModal(null)}
         />
       )}
-      {openModal === "invite" && <InviteModal workspace={workspace} onClose={() => setOpenModal(null)} />}
+      {openModal === "invite" && (
+        <InviteModal workspace={workspace} canRegenerate={isOwner} onClose={() => setOpenModal(null)} />
+      )}
+      {openModal === "members" && (
+        <MembersModal
+          workspace={workspace}
+          currentUser={user}
+          isOwner={isOwner}
+          guard={runDeletion}
+          onMembersChange={handleMembersChange}
+          onLeft={() => leaveWorkspace(`Saliste de ${workspace.name}.`)}
+          onClose={() => setOpenModal(null)}
+        />
+      )}
+      {openModal === "settings" && (
+        <WorkspaceSettingsModal
+          workspace={workspace}
+          onSaved={handleWorkspaceSaved}
+          onDelete={() => setOpenModal("delete-workspace")}
+          onClose={() => setOpenModal(null)}
+        />
+      )}
+      {openModal === "delete-workspace" && (
+        <ConfirmDialog
+          title={`Borrar ${workspace.name}`}
+          confirmLabel="Borrar espacio de trabajo"
+          pendingLabel="Borrando..."
+          requiredText={workspace.name}
+          onConfirm={() => runDeletion(() => workspaceService.remove(workspace.id))}
+          onDone={() => leaveWorkspace(`Borraste ${workspace.name}.`)}
+          onClose={() => setOpenModal(null)}
+        >
+          <p>
+            Se borran el espacio de trabajo, sus canales, mensajes y adjuntos para todos sus miembros. No se puede
+            deshacer.
+          </p>
+        </ConfirmDialog>
+      )}
+      {openModal === "rename-channel" && (
+        <RenameChannelModal channel={modal.channel} onRenamed={handleChannelRenamed} onClose={() => setOpenModal(null)} />
+      )}
+      {openModal === "delete-channel" && (
+        <ConfirmDialog
+          title={`Borrar #${modal.channel.name}`}
+          confirmLabel="Borrar canal"
+          pendingLabel="Borrando..."
+          onConfirm={() => runDeletion(() => channelService.remove(modal.channel.id))}
+          onDone={() => handleChannelDeleted(modal.channel)}
+          onClose={() => setOpenModal(null)}
+        >
+          <p>Se borran el canal y todos sus mensajes para todos los miembros. No se puede deshacer.</p>
+        </ConfirmDialog>
+      )}
       {palette && (
         <Suspense fallback={null}>
           <CommandPalette

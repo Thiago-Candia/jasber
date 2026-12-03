@@ -1,5 +1,3 @@
-"""Port de channels_controller_test, messages_controller_test y channel_access_test."""
-
 from apps.chat.models import Channel, Message
 from apps.workspaces.models import Membership
 from tests.conftest import auth, create_user
@@ -25,7 +23,6 @@ def assert_cannot_read_or_write(client, channel, user):
     assert channel.messages.count() == before
 
 
-# --- channels_controller_test.rb
 def test_lista_los_canales_del_workspace(client, fx):
     response = client.get(f"/api/v1/workspaces/{fx.acme.id}/channels", **auth(fx.alice))
     assert response.status_code == 200
@@ -89,7 +86,6 @@ def test_el_dueno_renombra_y_elimina_un_canal(client, fx):
     assert not Channel.objects.filter(pk=fx.general.pk).exists()
 
 
-# --- messages_controller_test.rb
 def test_lista_los_mensajes_del_canal(client, fx):
     response = client.get(f"/api/v1/channels/{fx.general.id}/messages", **auth(fx.alice))
     assert response.status_code == 200
@@ -128,7 +124,6 @@ def test_solo_se_pueden_borrar_mensajes_propios(client, fx):
     assert not Message.objects.filter(pk=fx.welcome.pk).exists()
 
 
-# --- channel_access_test.rb
 def test_la_duena_de_un_workspace_nuevo_puede_usar_general(client, db):
     owner = create_user("Dueña", "duena@example.com")
     response = client.post("/api/v1/workspaces", {"name": "Nuevo"}, **auth(owner))
@@ -179,7 +174,6 @@ def test_un_canal_privado_solo_es_accesible_para_sus_miembros(client, fx):
     assert_cannot_read_or_write(client, private, carol)
 
 
-# --- direct_messages
 def test_dm_crea_y_lista_mensajes_entre_dos_miembros(client, fx):
     url = f"/api/v1/workspaces/{fx.acme.id}/direct_messages/{fx.bob.id}"
     assert client.get(url, **auth(fx.alice)).json() == []

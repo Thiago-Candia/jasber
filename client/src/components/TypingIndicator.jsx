@@ -1,6 +1,3 @@
-// "Fulano está escribiendo…". Solo la parte visual: todavía no hay tiempo real que la alimente.
-// Cuando exista, alcanza con pasarle `names` desde la conversación.
-
 const describe = (names) => {
   if (names.length === 1) return `${names[0]} está escribiendo`;
   if (names.length === 2) return `${names[0]} y ${names[1]} están escribiendo`;

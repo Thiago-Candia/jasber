@@ -1,16 +1,9 @@
-"""Serializadores con el mismo JSON que `server/app/serializers/*.rb`.
-
-Se usan funciones simples (no ModelSerializer) para controlar el formato exacto
-que espera el cliente React.
-"""
-
 from datetime import UTC
 
 from django.utils.datastructures import MultiValueDict
 
 
 def iso8601(value):
-    # Igual que Rails: UTC con milisegundos y sufijo Z (2026-11-06T04:02:03.123Z).
     return value.astimezone(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
@@ -22,11 +15,16 @@ def serialize_user(user):
     return {"id": user.id, "name": user.name, "email": user.email, "avatar_url": file_url(user.avatar)}
 
 
+def serialize_member(membership):
+    return {**serialize_user(membership.user), "role": membership.role, "membership_id": membership.id}
+
+
 def serialize_workspace(workspace):
     return {
         "id": workspace.id,
         "name": workspace.name,
         "image_url": file_url(workspace.image),
+        "owner_id": workspace.owner_id,
         "members": [serialize_user(member) for member in workspace.members.all()],
     }
 
@@ -51,7 +49,6 @@ def serialize_message(message):
         "body": message.body,
         "created_at": iso8601(message.created_at),
         "sender": serialize_user(message.user),
-        # Campo nuevo (retrocompatible): adjuntos del mensaje.
         "attachments": [serialize_attachment(a) for a in message.attachments.all()],
     }
 

@@ -1,8 +1,3 @@
-"""Port de sessions_controller_test, users_controller_test e integration/profile_avatar_test.
-
-Incluye además los flujos de logout, perfil y recuperación de contraseña.
-"""
-
 from datetime import timedelta
 
 from django.core import mail
@@ -13,7 +8,6 @@ from apps.core.tokens import encode
 from tests.conftest import FIXTURES_DIR, auth, create_user
 
 
-# --- login / logout
 def test_login_con_credenciales_validas_devuelve_token(client, fx):
     response = client.post("/api/v1/login", {"email": fx.alice.email, "password": "password123"})
     assert response.status_code == 200
@@ -46,7 +40,6 @@ def test_logout_devuelve_204(client):
     assert client.delete("/api/v1/logout").status_code == 204
 
 
-# --- register
 def test_registra_un_usuario_nuevo_y_devuelve_token(client, fx):
     before = User.objects.count()
     response = client.post(
@@ -86,7 +79,6 @@ def test_register_sin_datos_devuelve_errores(client, db):
     ]
 
 
-# --- autenticación
 def test_token_vencido_devuelve_401(client, fx):
     expired = encode({"user_id": fx.alice.id}, expires_at=timezone.now() - timedelta(minutes=1))
     response = client.get("/api/v1/profile", HTTP_AUTHORIZATION=f"Bearer {expired}")
@@ -99,7 +91,6 @@ def test_token_de_usuario_inexistente_devuelve_401(client, db):
     assert response.status_code == 401
 
 
-# --- perfil
 def test_profile_devuelve_el_usuario_actual(client, fx):
     response = client.get("/api/v1/profile", **auth(fx.bob))
     assert response.status_code == 200
@@ -141,7 +132,6 @@ def test_rechaza_un_avatar_que_no_es_imagen(client, db, tmp_path):
     assert response.json() == {"errors": ["Avatar no es una imagen válida"]}
 
 
-# --- recuperación de contraseña
 def test_password_reset_envia_el_mail_y_no_revela_si_el_email_existe(client, fx, django_capture_on_commit_callbacks):
     with django_capture_on_commit_callbacks(execute=True):
         existing = client.post("/api/v1/password-resets", {"email": "ALICE@example.com"}, format="json")

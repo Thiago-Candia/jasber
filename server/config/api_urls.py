@@ -1,5 +1,3 @@
-"""Rutas de /api/v1. Mismo contrato que `server/config/routes.rb` (sin barra final)."""
-
 from django.urls import path
 
 from apps.accounts import views as accounts
@@ -17,6 +15,7 @@ urlpatterns = [
     path("workspaces", workspaces.workspace_list),
     path("workspaces/<int:pk>", workspaces.workspace_detail),
     path("workspaces/<int:pk>/invite", workspaces.invite),
+    path("workspaces/<int:pk>/invite/regenerate", workspaces.regenerate_invite),
     path("workspaces/<int:workspace_id>/memberships", workspaces.membership_list),
     path("workspaces/<int:workspace_id>/memberships/<int:pk>", workspaces.membership_detail),
     path("workspaces/<int:workspace_id>/channels", chat.workspace_channels),

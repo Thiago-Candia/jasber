@@ -4,11 +4,8 @@ import * as Tooltip from "@radix-ui/react-tooltip";
 import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
 
-// WorkspaceScreen lo precarga en un rato libre para que el primer uso no espere la descarga.
 const EmojiPicker = lazy(() => import("./EmojiPicker"));
 
-// Sin esto, al cerrar un popover Radix devuelve el foco al botón y el tooltip queda pegado.
-// Con teclado (foco visible) el tooltip sí se muestra.
 const skipTooltipOnProgrammaticFocus = (event) => {
   if (!event.currentTarget.matches(":focus-visible")) event.preventDefault();
 };
@@ -32,7 +29,6 @@ const Icon = ({ children }) => (
   </svg>
 );
 
-// Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje.
 const MessageActions = ({ message, onReact, onReply }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);

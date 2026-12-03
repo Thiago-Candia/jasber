@@ -1,10 +1,3 @@
-"""Difusión de eventos a los WebSockets (Django Channels).
-
-- Grupo `channel_<id>`: sockets abiertos sobre un canal (eventos de mensajes, canal borrado).
-- Grupo `user_<id>`: sockets de un usuario; sirve para revocar acceso al instante cuando
-  lo quitan de un workspace o se borra el workspace.
-"""
-
 import logging
 
 from asgiref.sync import async_to_sync
@@ -28,7 +21,7 @@ def _send(group, event):
         return
     try:
         async_to_sync(layer.group_send)(group, event)
-    except Exception:  # sin Redis la API REST sigue funcionando (fallback por polling)
+    except Exception:
         logger.exception("No se pudo difundir el evento %s", event.get("type"))
 
 
@@ -47,7 +40,6 @@ def broadcast_channel_deleted(channel_id):
 
 
 def broadcast_access_changed(user_ids):
-    """Pide a los sockets de esos usuarios que vuelvan a verificar su acceso."""
     user_ids = list(user_ids)
 
     def send_all():

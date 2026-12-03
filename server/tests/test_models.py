@@ -1,5 +1,3 @@
-"""Port de test/models/*_test.rb."""
-
 import pytest
 
 from apps.accounts.models import User
@@ -15,7 +13,6 @@ def _user(name, email, password):
     return user
 
 
-# --- User
 def test_user_es_valido_con_nombre_email_y_contrasena(fx):
     _user("Nueva", "nueva@example.com", "password123").validate()
 
@@ -50,10 +47,9 @@ def test_user_acepta_hash_bcrypt_heredado_de_rails(db):
     user.refresh_from_db()
     assert user.check_password("password123")
     user.refresh_from_db()
-    assert not user.password.startswith("$2")  # quedó re-hasheada con el hasher de Django
+    assert not user.password.startswith("$2")
 
 
-# --- Workspace
 def test_workspace_requiere_nombre(fx):
     with pytest.raises(ValidationFailed):
         Workspace(owner=fx.alice, name="").validate()
@@ -69,7 +65,6 @@ def test_workspace_regenerate_invite_token_cambia_el_token(fx):
     assert fx.acme.invite_token != original
 
 
-# --- Channel
 def test_channel_no_permite_dos_canales_con_el_mismo_nombre(fx):
     with pytest.raises(ValidationFailed):
         Channel(workspace=fx.acme, name="GENERAL", kind="public").validate()
@@ -97,7 +92,6 @@ def test_accessible_by(fx):
     assert set(Channel.objects.accessible_by(fx.bob)) == {fx.general, private}
 
 
-# --- Message
 def test_message_requiere_contenido(fx):
     with pytest.raises(ValidationFailed) as exc:
         Message(channel=fx.general, user=fx.alice, body="").validate()

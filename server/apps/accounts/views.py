@@ -1,9 +1,3 @@
-"""Registro, sesión, perfil y recuperación de contraseña.
-
-Port de users_controller, sessions_controller, profiles_controller y
-password_resets_controller (server/app/controllers/api/v1).
-"""
-
 import secrets
 from datetime import timedelta
 
@@ -65,7 +59,6 @@ def login(request):
 @authentication_classes([])
 @permission_classes([AllowAny])
 def logout(request):
-    # JWT es stateless: el cliente descarta el token.
     return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -79,7 +72,6 @@ def profile(request):
             user.name = name
         user.validate()
         if avatar == "":
-            # Como Active Storage: un valor vacío quita el avatar.
             if user.avatar:
                 user.avatar.delete(save=False)
             user.avatar = None
@@ -101,7 +93,6 @@ def password_reset_create(request):
             user.reset_password_sent_at = timezone.now()
             user.save(update_fields=["reset_password_token", "reset_password_sent_at", "updated_at"])
             send_password_reset_email(user)
-    # Misma respuesta exista o no el email.
     return Response({"message": "Si el email existe, se generó un enlace"})
 
 

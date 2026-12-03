@@ -1,11 +1,10 @@
 import { useState } from "react";
 import { useSubmit } from "../../hooks/useSubmit";
 import { channelService } from "../../services";
+import { normalizeChannelName } from "../../utils/channels";
 import FormError from "../FormError";
 import Modal from "../Modal";
 import TextField from "../TextField";
-
-const normalizeChannelName = (value) => value.trim().toLowerCase().replace(/^#+/, "").replace(/\s+/g, "-");
 
 const CreateChannelModal = ({ workspaceId, onCreated, onClose }) => {
   const [name, setName] = useState("");

@@ -1,5 +1,3 @@
-"""Back-office (Django Admin), seeds y health check."""
-
 from django.core.management import call_command
 from django.test import Client
 
@@ -48,5 +46,5 @@ def test_un_usuario_comun_no_entra_al_admin(db):
     create_user("Ana", "ana@example.com")
     web = Client()
     response = web.post("/admin/login/", {"username": "ana@example.com", "password": "password123"})
-    assert response.status_code == 200  # vuelve a mostrar el login con error
+    assert response.status_code == 200
     assert web.get("/admin/").status_code == 302

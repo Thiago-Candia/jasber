@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 
-// Atajo global Ctrl+K (Cmd+K en Mac) para abrir la paleta de comandos.
 export const useCommandShortcut = (onTrigger) => {
   const handlerRef = useRef(onTrigger);
 

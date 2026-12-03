@@ -1,8 +1,8 @@
 # Jasber — Frontend
 
-Cliente web en React para la API de `server/`. Permite crear una cuenta, entrar a espacios de trabajo (workspaces), conversar en canales y mandar mensajes directos.
+Cliente web en React para la API de `server/`. Permite crear una cuenta, entrar a espacios de trabajo (workspaces), conversar en canales, mandar mensajes directos y compartir archivos adjuntos.
 
-> Guía para programar sobre el proyecto (hooks, formularios, estilos, tests y pasos para agregar cosas): [docs/desarrollo.md](docs/desarrollo.md).
+> Documentación técnica del frontend (componentes, estado, rendimiento, estilos y tests): [docs/client/](../docs/client/README.md).
 
 ## Índice
 
@@ -66,6 +66,7 @@ Configuración que cambia según dónde corre la app. Va en `client/.env` (no se
 | Variable | Ejemplo | Para qué |
 |---|---|---|
 | `VITE_URL_API` | `http://localhost:3000` | URL base del backend. Si falta, se usa ese mismo valor. |
+| `VITE_URL_WS` | derivada de `VITE_URL_API` | URL del WebSocket de tiempo real. Opcional: por defecto es la de la API con `ws://` (o `wss://` si la API usa `https://`). |
 
 Las variables `VITE_*` quedan visibles en el navegador. Nunca pongas secretos ahí.
 
@@ -89,7 +90,7 @@ Qué herramientas usa el proyecto y para qué.
 | Sonner | Avisos efímeros (toasts). |
 | @formkit/auto-animate | Anima altas y bajas de canales y personas en la barra lateral. |
 
-No hay librerías de estado global ni de pedidos HTTP: alcanza con React y `fetch`. Los estilos siguen siendo CSS plano (sin Tailwind). Detalle de cómo usar las librerías de interacción: [docs/desarrollo.md](docs/desarrollo.md#interacción-del-chat).
+No hay librerías de estado global ni de pedidos HTTP: alcanza con React y `fetch`. Los estilos siguen siendo CSS plano (sin Tailwind). Detalle de cómo se usan las librerías de interacción: [docs/client/componentes.md](../docs/client/componentes.md).
 
 ## Estructura de carpetas
 
@@ -213,11 +214,20 @@ export const channelService = {
 | `profileService.get` | GET | `/profile` |
 | `profileService.update` | PATCH | `/profile` (multipart: `name`, `avatar`) |
 | `workspaceService.getAll` | GET | `/workspaces` |
+| `workspaceService.get` | GET | `/workspaces/:id` |
 | `workspaceService.create` | POST | `/workspaces` (multipart: `name`, `image`) |
+| `workspaceService.update` | PATCH | `/workspaces/:id` (multipart: `name`, `image`; `image` vacío quita la imagen) |
+| `workspaceService.remove` | DELETE | `/workspaces/:id` |
 | `workspaceService.createInvite` | POST | `/workspaces/:id/invite` |
+| `workspaceService.regenerateInvite` | POST | `/workspaces/:id/invite/regenerate` |
 | `workspaceService.join` | POST | `/join/:token` |
+| `membershipService.getAll` | GET | `/workspaces/:id/memberships` |
+| `membershipService.add` | POST | `/workspaces/:id/memberships` (`email`) |
+| `membershipService.remove` | DELETE | `/workspaces/:id/memberships/:membership_id` |
 | `channelService.getByWorkspace` | GET | `/workspaces/:id/channels` |
 | `channelService.create` | POST | `/workspaces/:id/channels` |
+| `channelService.rename` | PATCH | `/channels/:id` |
+| `channelService.remove` | DELETE | `/channels/:id` |
 | `channelService.getMessages` | GET | `/channels/:id/messages` |
 | `channelService.sendMessage` | POST | `/channels/:id/messages` |
 | `directMessageService.getMessages` | GET | `/workspaces/:id/direct_messages/:user_id` |
@@ -259,10 +269,13 @@ Reglas que sigue el código para que todo se vea igual.
 
 Comportamientos actuales que conviene conocer. Están confirmados en el código y en la API.
 
-- **Sin actualización automática**: los mensajes de otras personas aparecen al volver a abrir la conversación o al recargar. Por lo mismo, "escribiendo…", la presencia (en línea / ausente) y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `PresenceDot`, `UnreadBadge`) pero no se muestran: falta tiempo real en la API.
+- **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. "Escribiendo…", la presencia (en línea / ausente) y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `PresenceDot`, `UnreadBadge`) pero no se muestran: la API todavía no informa esos eventos.
 - **Reacciones solo locales**: la API no tiene reacciones, así que se guardan en el navegador de cada persona (`localStorage`, vía `reactionService`) y nadie más las ve.
 - **Responder es una cita**: no hay hilos. Al responder, el mensaje se manda con su primera línea como `> Nombre: texto citado` y se muestra como cita.
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
 - **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
-- **Acciones sin interfaz**: la API permite editar o borrar workspaces y canales, gestionar miembros por email y borrar mensajes, pero la interfaz todavía no lo ofrece.
+- **Administración solo para el dueño**: quien creó el espacio de trabajo puede editarlo, borrarlo, regenerar el link de invitación y renombrar o borrar canales (la API responde 403 a cualquier otra persona, y la interfaz ni siquiera muestra esas acciones). El tipo de un canal (público o privado) no se puede cambiar después de crearlo: la API no lo permite.
+- **Miembros**: "Ver miembros" (en la barra lateral) lista a cada persona con su email y su rol. El dueño agrega personas por email (tienen que tener cuenta) y las quita; quien no es dueño puede salir del espacio de trabajo. El dueño no puede salir: para dejar de usarlo, lo borra.
+- **Acciones sin interfaz**: la API permite borrar mensajes, pero la interfaz todavía no lo ofrece.
+- **Adjuntos**: se eligen con el clip, pegándolos o arrastrándolos al campo de texto (hasta 10 archivos de 10 MB por mensaje, sin ejecutables; los mismos límites que valida la API). No tienen URL pública: tanto la vista previa de imágenes como la descarga piden el archivo con el token (`attachmentService`). No hay barra de progreso de subida y solo las imágenes PNG, JPEG, GIF, WebP y AVIF muestran vista previa.
 - **Avatar al registrarse**: el registro pide nombre, email y contraseña. La foto se sube después, desde el perfil.

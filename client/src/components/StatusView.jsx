@@ -25,8 +25,6 @@ export const ErrorState = ({ error, message, onRetry }) => (
   </div>
 );
 
-// Esqueletos de carga: mantienen la forma del contenido mientras llega, con un brillo suave.
-
 const MESSAGE_ROWS = [
   { name: 22, lines: [78, 52] },
   { name: 16, lines: [64] },
