@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TestProviders } from "../test/TestProviders";
+import { TOKEN_KEY } from "../services";
 import { ServerError } from "../utils/errors";
 import Conversation from "./Conversation";
 
@@ -257,6 +258,135 @@ describe("Conversation", () => {
       await user.click(await screen.findByRole("button", { name: "❤️, 1 persona, incluyéndote" }));
 
       expect(screen.queryByRole("button", { name: /❤️/ })).not.toBeInTheDocument();
+    });
+  });
+
+  describe("adjuntos", () => {
+    const pdf = () => new File(["%PDF-1.4"], "informe.pdf", { type: "application/pdf" });
+    const attachment = (id, filename, contentType = "application/pdf", byteSize = 2048) => ({
+      id,
+      filename,
+      content_type: contentType,
+      byte_size: byteSize,
+      url: `/api/v1/attachments/${id}`
+    });
+    const fileInput = () => screen.getByLabelText("Elegir archivos para adjuntar");
+
+    it("envía un mensaje solo con adjuntos y lo muestra con su nombre y tamaño", async () => {
+      const sendMessage = vi.fn((body) =>
+        Promise.resolve({ ...message(4, body, bruno), attachments: [attachment(11, "informe.pdf")] })
+      );
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+      const file = pdf();
+
+      await user.upload(fileInput(), file);
+
+      expect(within(screen.getByRole("list", { name: "Archivos por enviar" })).getByText("informe.pdf")).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: /enviar/i }));
+
+      expect(sendMessage).toHaveBeenCalledWith("", [file]);
+      expect(screen.queryByRole("list", { name: "Archivos por enviar" })).not.toBeInTheDocument();
+
+      const sent = await screen.findByRole("list", { name: "Archivos adjuntos" });
+      expect(within(sent).getByText("informe.pdf")).toBeInTheDocument();
+      expect(await within(sent).findByText("2 KB")).toBeInTheDocument();
+      expect(within(sent).getByRole("button", { name: "Descargar informe.pdf" })).toBeInTheDocument();
+    });
+
+    it("permite quitar un archivo antes de enviar", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn() });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.upload(fileInput(), pdf());
+      await user.click(screen.getByRole("button", { name: "Quitar informe.pdf" }));
+
+      expect(screen.queryByText("informe.pdf")).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /enviar/i })).toBeDisabled();
+    });
+
+    it("avisa cuando un archivo no está permitido y no lo adjunta", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn() });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.upload(fileInput(), new File(["MZ"], "instalador.exe", { type: "application/octet-stream" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("instalador.exe: ese tipo de archivo no está permitido.");
+      expect(screen.queryByRole("list", { name: "Archivos por enviar" })).not.toBeInTheDocument();
+    });
+
+    it("si el envío falla, reintentar vuelve a mandar los mismos archivos", async () => {
+      const sendMessage = vi
+        .fn()
+        .mockRejectedValueOnce(new ServerError("Sin conexión", 0))
+        .mockImplementationOnce((body) =>
+          Promise.resolve({ ...message(8, body, bruno), attachments: [attachment(12, "informe.pdf")] })
+        );
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+      const file = pdf();
+
+      await user.upload(fileInput(), file);
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Va el informe");
+      await user.keyboard("{Enter}");
+      await user.click(within(await screen.findByRole("alert")).getByRole("button", { name: /reintentar/i }));
+
+      await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+      expect(sendMessage).toHaveBeenLastCalledWith("Va el informe", [file]);
+    });
+
+    it("descarga un adjunto del historial con el token y muestra la vista previa de las imágenes", async () => {
+      localStorage.setItem(TOKEN_KEY, "token-123");
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockImplementation(() => Promise.resolve(new Response(new Blob(["datos"]), { status: 200 })));
+      URL.createObjectURL = vi.fn(() => "blob:vista-previa");
+      URL.revokeObjectURL = vi.fn();
+      const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+      renderConversation({
+        loadMessages: () =>
+          Promise.resolve([
+            {
+              ...message(1, "Miren esto"),
+              attachments: [attachment(21, "foto.png", "image/png"), attachment(22, "informe.pdf")]
+            }
+          ]),
+        sendMessage: vi.fn()
+      });
+      const user = userEvent.setup();
+
+      expect(await screen.findByRole("img", { name: "foto.png" })).toHaveAttribute("src", "blob:vista-previa");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toMatch(/\/api\/v1\/attachments\/21$/);
+      expect(fetchSpy.mock.calls[0][1].headers.Authorization).toBe("Bearer token-123");
+
+      await user.click(screen.getByRole("button", { name: "Descargar informe.pdf" }));
+
+      await waitFor(() => expect(clickSpy).toHaveBeenCalledTimes(1));
+      expect(fetchSpy.mock.calls[1][0]).toMatch(/\/api\/v1\/attachments\/22$/);
+      expect(clickSpy.mock.instances[0].download).toBe("informe.pdf");
+    });
+
+    it("responder a un mensaje solo con adjuntos cita el nombre de su primer archivo", async () => {
+      const sendMessage = vi.fn((body) => Promise.resolve(message(9, body, bruno)));
+      renderConversation({
+        loadMessages: () =>
+          Promise.resolve([{ ...message(1, ""), attachments: [attachment(31, "plan.pdf"), attachment(32, "anexo.pdf")] }]),
+        sendMessage
+      });
+      const user = userEvent.setup();
+      await screen.findByText("plan.pdf");
+
+      await user.click((await screen.findAllByRole("button", { name: "Responder" }))[0]);
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Lo reviso");
+      await user.keyboard("{Enter}");
+
+      expect(sendMessage).toHaveBeenCalledWith("> Ana Pérez: plan.pdf\nLo reviso");
     });
   });
 
