@@ -8,6 +8,20 @@
 2. Cuando la API responde, se reemplaza por el mensaje real conservando su `clientId`, así React no lo vuelve a montar.
 3. Si falla, queda con `localStatus: "failed"` para reintentarlo o descartarlo.
 
+## Tiempo real
+
+Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST: el socket solo trae los eventos `message.created` y `message.deleted`.
+
+- **Sin duplicados.** Aplicar un evento es idempotente: si el mensaje ya está en la lista no se agrega de nuevo, y si ya no está no se borra nada.
+- **Eco de un mensaje propio.** Si llega `message.created` de un mensaje que todavía se está enviando desde este navegador (mismo autor, mismo texto y misma cantidad de adjuntos), ocupa el lugar del borrador en vez de agregarse al final. Cuando después responde la API, el borrador ya no existe y no se duplica.
+- **Eventos durante la carga.** Los que llegan antes de que termine de cargar el historial se guardan y se aplican apenas termina.
+- **Reconexión.** `openRealtime` reintenta solo si la conexión se cae, con esperas de 1, 2, 5, 10 y 30 segundos, y reintenta enseguida cuando el navegador vuelve a tener red (`online`). Cada 25 segundos manda un `ping` para que los proxies no corten el socket por inactividad.
+- **Lo que pasó sin conexión.** Al abrirse (o reabrirse) el socket con el historial ya cargado, se vuelve a pedir el historial sin mostrar la carga y se combina con la lista: se conservan los `clientId` y los borradores que se están enviando o fallaron.
+- **Cierres del servidor.** `4401` (token ausente, inválido o vencido) cierra la sesión igual que un 401 de la API, salvo que el token ya haya cambiado. `4404` (conversación inexistente o sin acceso) no se reintenta: se recarga la conversación para que la API muestre el motivo.
+- **Estado de la conexión.** `useMessages` devuelve `connection`: `idle` sin tiempo real, `connecting`, `open`, `reconnecting` o `closed`.
+
+Solo se escucha la conversación abierta: los mensajes de otras conversaciones aparecen al abrirlas.
+
 ## Adjuntos
 
 - `buildMessageBody(body, files)` arma el cuerpo del envío: sin archivos manda JSON (`{ body }`); con archivos, `FormData` con `body` (si hay texto) y un `files` por archivo. `httpClient` no fija `Content-Type` para `FormData`, así el navegador agrega el `boundary`.

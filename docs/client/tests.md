@@ -18,4 +18,5 @@ Es lo mínimo que necesitan los componentes de la conversación para renderizar 
 
 - `Conversation.test.jsx` reemplaza el selector de emojis real por un botón: `emoji-mart` es pesado y usa custom elements.
 - `MessageList.test.jsx` reemplaza Virtuoso por una lista simple que expone las props que usa `MessageList`, para poder simular "estoy abajo / arriba" y el scroll. El mock igual exporta `VirtuosoMockContext`, porque `TestProviders` lo importa.
+- Los tests de tiempo real reemplazan el `WebSocket` global por `FakeWebSocket` (`src/test/FakeWebSocket.js`), que guarda cada conexión en `FakeWebSocket.instances` y deja simular al servidor con `open()`, `emit(evento)` y `drop(código)`. `installFakeWebSocket()` lo instala con `vi.stubGlobal` y `vi.unstubAllGlobals()` lo quita.
 - Los tests de adjuntos espían `fetch` para comprobar que la descarga lleva el token, y reemplazan `URL.createObjectURL`, `URL.revokeObjectURL` y `HTMLAnchorElement.prototype.click`, que jsdom no implementa o que dispararían una descarga real.

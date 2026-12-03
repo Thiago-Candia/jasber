@@ -14,7 +14,10 @@ Props principales:
 |---|---|
 | `currentUser` | Quien escribe. Se usa para mostrar sus mensajes mientras se envían y para marcar sus reacciones. |
 | `storageKey` | Identifica la conversación para recordar qué mensajes ya se vieron y sus reacciones. |
+| `realtimePath` | Ruta del WebSocket de la conversación (`channelService.realtimePath` o `directMessageService.realtimePath`). Sin ella no hay actualización en vivo. |
 | `typingNames` | Nombres de quienes están escribiendo. Hoy nadie lo informa (ver `TypingIndicator`). |
+
+Mientras la conexión en vivo se está recuperando, el encabezado muestra "Sin conexión en vivo. Reconectando…" en un `role="status"`; el resto del tiempo ese aviso queda vacío y oculto.
 
 Al responder un mensaje que ya era una respuesta, se cita solo lo que escribió la persona, no la cita anterior.
 

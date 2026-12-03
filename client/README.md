@@ -66,6 +66,7 @@ Configuración que cambia según dónde corre la app. Va en `client/.env` (no se
 | Variable | Ejemplo | Para qué |
 |---|---|---|
 | `VITE_URL_API` | `http://localhost:3000` | URL base del backend. Si falta, se usa ese mismo valor. |
+| `VITE_URL_WS` | derivada de `VITE_URL_API` | URL del WebSocket de tiempo real. Opcional: por defecto es la de la API con `ws://` (o `wss://` si la API usa `https://`). |
 
 Las variables `VITE_*` quedan visibles en el navegador. Nunca pongas secretos ahí.
 
@@ -259,7 +260,7 @@ Reglas que sigue el código para que todo se vea igual.
 
 Comportamientos actuales que conviene conocer. Están confirmados en el código y en la API.
 
-- **Sin actualización automática**: los mensajes de otras personas aparecen al volver a abrir la conversación o al recargar. Por lo mismo, "escribiendo…", la presencia (en línea / ausente) y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `PresenceDot`, `UnreadBadge`) pero no se muestran: falta tiempo real en la API.
+- **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. "Escribiendo…", la presencia (en línea / ausente) y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `PresenceDot`, `UnreadBadge`) pero no se muestran: la API todavía no informa esos eventos.
 - **Reacciones solo locales**: la API no tiene reacciones, así que se guardan en el navegador de cada persona (`localStorage`, vía `reactionService`) y nadie más las ve.
 - **Responder es una cita**: no hay hilos. Al responder, el mensaje se manda con su primera línea como `> Nombre: texto citado` y se muestra como cita.
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.

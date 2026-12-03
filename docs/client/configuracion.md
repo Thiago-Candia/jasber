@@ -7,6 +7,7 @@ Copiar `client/.env.example` a `client/.env` y ajustar.
 | Variable | Descripción |
 |---|---|
 | `VITE_URL_API` | URL base de la API (por defecto `http://localhost:3000`). |
+| `VITE_URL_WS` | URL base del WebSocket de tiempo real. Opcional: si queda vacía se deriva de `VITE_URL_API` cambiando `http` por `ws` (y `https` por `wss`), porque el WebSocket vive en el mismo servidor que la API. |
 
 Las variables `VITE_*` quedan visibles en el navegador: nunca poner secretos ahí.
 
