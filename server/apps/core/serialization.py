@@ -20,6 +20,7 @@ def serialize_workspace(workspace):
         "id": workspace.id,
         "name": workspace.name,
         "image_url": file_url(workspace.image),
+        "owner_id": workspace.owner_id,
         "members": [serialize_user(member) for member in workspace.members.all()],
     }
 

@@ -85,6 +85,14 @@ def invite(request, pk):
 
 
 @api_view(["POST"])
+def regenerate_invite(request, pk):
+    workspace = get_member_workspace(request.user, pk)
+    require_owner(workspace, request.user)
+    workspace.regenerate_invite_token()
+    return Response({"invite_token": workspace.invite_token})
+
+
+@api_view(["POST"])
 def join(request, token):
     workspace = get_object_or_404(Workspace, invite_token=token)
     Membership.objects.get_or_create(user=request.user, workspace=workspace, defaults={"role": Membership.MEMBER})

@@ -26,6 +26,7 @@ def test_formato_del_workspace_serializado(client, fx):
         "id": fx.acme.id,
         "name": "Acme",
         "image_url": None,
+        "owner_id": fx.alice.id,
         "members": [
             {"id": fx.alice.id, "name": "Alice Owner", "email": "alice@example.com", "avatar_url": None},
             {"id": fx.bob.id, "name": "Bob Member", "email": "bob@example.com", "avatar_url": None},
@@ -61,6 +62,23 @@ def test_invite_devuelve_el_token(client, fx):
     response = client.post(f"/api/v1/workspaces/{fx.acme.id}/invite", **auth(fx.alice))
     assert response.status_code == 200
     assert response.json() == {"invite_token": "acme-invite-token"}
+
+
+def test_el_dueno_regenera_el_link_de_invitacion(client, fx):
+    response = client.post(f"/api/v1/workspaces/{fx.acme.id}/invite/regenerate", **auth(fx.alice))
+    assert response.status_code == 200
+    fx.acme.refresh_from_db()
+    assert response.json() == {"invite_token": fx.acme.invite_token}
+    assert fx.acme.invite_token != "acme-invite-token"
+    late = create_user("Tarde", "tarde@example.com")
+    assert client.post("/api/v1/join/acme-invite-token", **auth(late)).status_code == 404
+
+
+def test_un_miembro_no_puede_regenerar_la_invitacion(client, fx):
+    response = client.post(f"/api/v1/workspaces/{fx.acme.id}/invite/regenerate", **auth(fx.bob))
+    assert response.status_code == 403
+    fx.acme.refresh_from_db()
+    assert fx.acme.invite_token == "acme-invite-token"
 
 
 def test_un_ajeno_no_puede_obtener_la_invitacion(client, fx):
@@ -106,6 +124,28 @@ def test_el_dueno_puede_editar_el_workspace(client, fx):
     assert response.status_code == 200
     fx.acme.refresh_from_db()
     assert fx.acme.name == "Renombrado"
+
+
+def test_el_dueno_cambia_y_quita_la_imagen_del_workspace(client, fx):
+    with open(FIXTURES_DIR / "avatar.png", "rb") as image:
+        changed = client.patch(f"/api/v1/workspaces/{fx.acme.id}", {"image": image}, **auth(fx.alice))
+    assert changed.status_code == 200
+    assert changed.json()["image_url"].startswith("/media/workspaces/")
+    removed = client.patch(f"/api/v1/workspaces/{fx.acme.id}", {"image": ""}, format="json", **auth(fx.alice))
+    assert removed.json()["image_url"] is None
+
+
+def test_no_edita_el_workspace_con_nombre_vacio(client, fx):
+    response = client.patch(f"/api/v1/workspaces/{fx.acme.id}", {"name": " "}, format="json", **auth(fx.alice))
+    assert response.status_code == 422
+    assert response.json() == {"errors": ["Nombre no puede estar en blanco"]}
+
+
+def test_un_miembro_no_puede_editar_el_workspace(client, fx):
+    response = client.patch(f"/api/v1/workspaces/{fx.acme.id}", {"name": "Otro"}, format="json", **auth(fx.bob))
+    assert response.status_code == 403
+    fx.acme.refresh_from_db()
+    assert fx.acme.name == "Acme"
 
 
 def test_el_dueno_puede_eliminar_el_workspace_en_cascada(client, fx):

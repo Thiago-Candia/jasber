@@ -27,6 +27,14 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - Solo se pueden borrar mensajes propios; los ajenos responden 404, como en Rails.
 - Decisión de la migración: el listado de canales muestra solo los canales accesibles (los privados ajenos ya no aparecen). Los directos siguen excluidos, como en Rails.
 
+## Administración de workspaces y canales
+
+- `serialize_workspace` incluye `owner_id`, para que el cliente muestre las acciones de administración solo a quien es dueño. Es un campo nuevo y retrocompatible.
+- `POST /workspaces/:id/invite/regenerate` (solo el dueño) genera un token de invitación nuevo con `Workspace.regenerate_invite_token` y lo devuelve como `{"invite_token": "..."}`. El link anterior deja de funcionar (`/join/<token viejo>` responde 404). Un miembro que no es dueño recibe 403.
+- `PATCH /workspaces/:id` acepta `name` e `image` (multipart); `image` vacío quita la imagen.
+- `PATCH /channels/:id` solo cambia el nombre: el tipo (público o privado) no se puede cambiar después de crear el canal.
+- Borrar un canal cierra con `4404` los WebSocket abiertos en él, y borrar un workspace cierra los de sus miembros (ver [tiempo-real.md](tiempo-real.md)).
+
 ## Parámetros
 
 - `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.
