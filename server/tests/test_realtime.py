@@ -49,6 +49,40 @@ def test_recibe_los_mensajes_creados_y_borrados_por_la_api(client, fx):
     async_to_sync(scenario)()
 
 
+def _direct_communicator(workspace_id, user_id, token):
+    path = f"/ws/workspaces/{workspace_id}/direct_messages/{user_id}/?token={token}"
+    return WebsocketCommunicator(application, path, headers=ORIGIN)
+
+
+def test_recibe_los_mensajes_directos_en_vivo(client, fx):
+    async def scenario():
+        socket = _direct_communicator(fx.acme.id, fx.alice.id, token_for(fx.bob))
+        assert (await socket.connect())[0]
+
+        post = sync_to_async(client.post)
+        url = f"/api/v1/workspaces/{fx.acme.id}/direct_messages/{fx.bob.id}"
+        response = await post(url, {"body": "Hola Bob"}, **auth(fx.alice))
+        assert response.status_code == 201
+        assert await socket.receive_json_from(timeout=2) == {"event": "message.created", "message": response.json()}
+
+        await post(f"/api/v1/channels/{fx.general.id}/messages", {"body": "En el canal"}, **auth(fx.alice))
+        assert await socket.receive_nothing(timeout=0.3)
+        await socket.disconnect()
+
+    async_to_sync(scenario)()
+
+
+def test_rechaza_mensajes_directos_fuera_del_workspace_con_4404(fx):
+    carol = create_user("Carol", "carol@example.com")
+
+    async def scenario():
+        await _assert_closed_with(_direct_communicator(fx.acme.id, fx.alice.id, token_for(carol)), 4404)
+        await _assert_closed_with(_direct_communicator(fx.acme.id, carol.id, token_for(fx.bob)), 4404)
+        await _assert_closed_with(_direct_communicator(999999, fx.alice.id, token_for(fx.bob)), 4404)
+
+    async_to_sync(scenario)()
+
+
 def test_rechaza_token_invalido_con_4401(fx):
     async def scenario():
         await _assert_closed_with(_communicator(fx.general.id, "basura"), 4401)

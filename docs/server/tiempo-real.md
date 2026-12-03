@@ -4,7 +4,11 @@
 
 ```
 ws(s)://<host>/ws/channels/<id>/?token=<jwt>
+ws(s)://<host>/ws/workspaces/<id>/direct_messages/<user_id>/?token=<jwt>
 ```
+
+- La ruta de mensajes directos replica la de la API REST: el cliente conoce el workspace y la persona, pero no el id del canal directo. `DirectMessageConsumer` lo resuelve con `Channel.direct_between` (creándolo si no existe) y después se comporta igual que el de canales: mismos eventos, grupos y códigos de cierre.
+- Si quien se conecta no es miembro del workspace, o la otra persona no lo es, el socket se cierra con `4404`.
 
 - Los navegadores no permiten headers en WebSocket, por eso el JWT viaja en el query string.
 - El frontend vive en otro origen (Vercel): el WebSocket acepta los mismos orígenes que CORS (`OriginValidator` en `config/asgi.py`).
@@ -17,7 +21,7 @@ Si el token no es válido o el canal no es accesible, el socket se acepta y se c
 | Código | Motivo |
 |---|---|
 | `4401` | Token ausente, inválido o vencido. |
-| `4404` | Canal inexistente o no accesible (también si se pierde el acceso después). |
+| `4404` | Canal inexistente o no accesible (también si se pierde el acceso después). En mensajes directos, también si alguna de las dos personas no es miembro del workspace. |
 
 Mientras está abierto, el acceso se revoca al instante si al usuario lo quitan del workspace, se borra el workspace o el canal, o vence el JWT.
 

@@ -55,7 +55,7 @@ Para correrlos contra PostgreSQL, definí `DATABASE_URL` (así lo hace CI en `.g
 | DELETE | `/api/v1/messages/:id` | Borrar un mensaje propio |
 | GET / POST | `/api/v1/workspaces/:id/direct_messages/:user_id` | Mensajes directos |
 | GET | `/api/v1/attachments/:id` | Descarga autenticada de un adjunto |
-| WS | `/ws/channels/:id/?token=<jwt>` | Eventos `message.created` / `message.deleted`; cierre 4401 (token) o 4404 (sin acceso) |
+| WS | `/ws/channels/:id/?token=<jwt>`, `/ws/workspaces/:id/direct_messages/:user_id/?token=<jwt>` | Eventos `message.created` / `message.deleted`; cierre 4401 (token) o 4404 (sin acceso) |
 | GET | `/up` | Health check |
 
 Errores: siempre `{"errors": ["..."]}`. 401 sin token válido, 404 si el recurso no existe o no es accesible,

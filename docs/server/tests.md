@@ -10,7 +10,7 @@ Se corren con `pytest` desde `server/`. La mayoría son ports de los tests de Ra
 | `test_channels.py` | Canales, mensajes, acceso a canales y mensajes directos. | `channels_controller_test`, `messages_controller_test`, `channel_access_test` |
 | `test_models.py` | Validaciones de `User`, `Workspace`, `Channel` y `Message`. | `test/models/*_test.rb` |
 | `test_attachments.py` | Adjuntos en mensajes (objetivo 5 y criterios de éxito 3 y 4 de la propuesta). | — |
-| `test_realtime.py` | WebSocket de canales (criterio de éxito 2: mensajes sin recargar la página). | — |
+| `test_realtime.py` | WebSocket de canales y de mensajes directos (criterio de éxito 2: mensajes sin recargar la página). | — |
 | `test_admin_and_seed.py` | Back-office (Django Admin), seeds y health check. | — |
 | `test_hardening.py` | Regresiones: XSS por avatar o imagen de workspace, entradas malformadas (422 y no 500), paridad fina con las validaciones de Rails, `PUT` como en `resources` y condiciones de carrera. | — |
 
