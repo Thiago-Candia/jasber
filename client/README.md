@@ -1,6 +1,6 @@
 # Jasber — Frontend
 
-Cliente web en React para la API de `server/`. Permite crear una cuenta, entrar a espacios de trabajo (workspaces), conversar en canales y mandar mensajes directos.
+Cliente web en React para la API de `server/`. Permite crear una cuenta, entrar a espacios de trabajo (workspaces), conversar en canales, mandar mensajes directos y compartir archivos adjuntos.
 
 > Documentación técnica del frontend (componentes, estado, rendimiento, estilos y tests): [docs/client/](../docs/client/README.md).
 
@@ -265,4 +265,5 @@ Comportamientos actuales que conviene conocer. Están confirmados en el código 
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
 - **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
 - **Acciones sin interfaz**: la API permite editar o borrar workspaces y canales, gestionar miembros por email y borrar mensajes, pero la interfaz todavía no lo ofrece.
+- **Adjuntos**: se eligen con el clip, pegándolos o arrastrándolos al campo de texto (hasta 10 archivos de 10 MB por mensaje, sin ejecutables; los mismos límites que valida la API). No tienen URL pública: tanto la vista previa de imágenes como la descarga piden el archivo con el token (`attachmentService`). No hay barra de progreso de subida y solo las imágenes PNG, JPEG, GIF, WebP y AVIF muestran vista previa.
 - **Avatar al registrarse**: el registro pide nombre, email y contraseña. La foto se sube después, desde el perfil.

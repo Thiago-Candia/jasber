@@ -3,7 +3,7 @@
 | Documento | Tema |
 |---|---|
 | [componentes.md](componentes.md) | Qué hace cada componente de la conversación y la barra lateral. |
-| [estado-y-datos.md](estado-y-datos.md) | Hooks, servicios, envío optimista, reacciones y datos guardados en el navegador. |
+| [estado-y-datos.md](estado-y-datos.md) | Hooks, servicios, envío optimista, adjuntos, reacciones y datos guardados en el navegador. |
 | [rendimiento.md](rendimiento.md) | Qué se carga aparte del primer paquete y cuándo se precarga. |
 | [estilos.md](estilos.md) | Organización del CSS, tema oscuro y reglas de animación. |
 | [tests.md](tests.md) | Cómo se prueban los componentes en jsdom. |

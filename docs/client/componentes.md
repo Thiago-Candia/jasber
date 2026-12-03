@@ -32,7 +32,28 @@ Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje:
 
 ### `MessageComposer`
 
-`onSend` se llama sin esperar la respuesta de la API: el mensaje aparece al instante en la lista (envío optimista) y ahí mismo se ve si se está enviando o si falló. Ver [estado-y-datos.md](estado-y-datos.md#envío-optimista).
+`onSend(body, files)` se llama sin esperar la respuesta de la API: el mensaje aparece al instante en la lista (envío optimista) y ahí mismo se ve si se está enviando o si falló. Ver [estado-y-datos.md](estado-y-datos.md#envío-optimista).
+
+- Los archivos se eligen con el botón del clip (`input type="file"` oculto, con `multiple`), pegándolos en el campo de texto o arrastrándolos sobre el compositor.
+- Antes de enviar se listan con nombre y tamaño, y cada uno tiene un botón para quitarlo.
+- `utils/attachments.js` valida en el cliente los mismos límites que la API (`server/config/settings.py`): hasta 10 archivos por mensaje, hasta 10 MB cada uno y sin las extensiones bloqueadas. Se repiten en el cliente para avisar antes de subir nada; la API sigue siendo la que decide. Si cambian en el servidor, hay que cambiarlos en los dos lados.
+- Cada archivo rechazado muestra su motivo en una lista con `role="alert"`. El mismo archivo (mismo nombre, tamaño y fecha) no se agrega dos veces.
+- El input se vacía después de cada elección, para poder volver a elegir un archivo que se quitó.
+- Se puede enviar un mensaje solo con adjuntos, sin texto.
+
+### `MessageAttachments`
+
+Muestra los adjuntos de un mensaje: una tarjeta por archivo con nombre, tamaño legible (`formatBytes`) y un botón para descargarlo.
+
+- Los adjuntos no tienen URL pública: `GET /api/v1/attachments/:id` exige el token. Por eso no alcanza con un `<a href>` ni con un `<img src>`: el archivo se pide con `attachmentService.download` y se usa desde memoria (`URL.createObjectURL`).
+- La descarga crea un enlace temporal con `download` igual al nombre original del archivo y libera la URL un segundo después, cuando el navegador ya empezó a bajarlo.
+- Solo PNG, JPEG, GIF, WebP y AVIF muestran vista previa (`isPreviewableImage`). SVG se trata como un archivo común porque puede incluir scripts.
+- La vista previa tiene un alto fijo, así la lista virtualizada no salta cuando termina de cargar la imagen.
+- Mientras el mensaje se está enviando, los adjuntos se muestran desde el archivo local, sin descargar nada y sin botón de descarga.
+
+### Responder a un mensaje con adjuntos
+
+Si el mensaje no tiene texto, la cita usa el nombre de su primer archivo.
 
 ### `MessageList`
 

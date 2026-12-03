@@ -8,6 +8,13 @@
 2. Cuando la API responde, se reemplaza por el mensaje real conservando su `clientId`, así React no lo vuelve a montar.
 3. Si falla, queda con `localStatus: "failed"` para reintentarlo o descartarlo.
 
+## Adjuntos
+
+- `buildMessageBody(body, files)` arma el cuerpo del envío: sin archivos manda JSON (`{ body }`); con archivos, `FormData` con `body` (si hay texto) y un `files` por archivo. `httpClient` no fija `Content-Type` para `FormData`, así el navegador agrega el `boundary`.
+- El borrador optimista guarda los `File` originales (`files`) y sus adjuntos locales (`localAttachments`). Si el envío falla, "Reintentar" vuelve a mandar esos mismos archivos.
+- `attachmentService.download(id)` devuelve el archivo como `Blob` (`api.getBlob`) y guarda la promesa por id. La lista virtualizada desmonta los mensajes que salen de pantalla; con la caché, al volver a verlos no se descargan de nuevo.
+- La caché pertenece a la sesión: si cambia el token (otra persona inicia sesión o se cierra la sesión), se descarta, para que nadie reciba un archivo descargado con la sesión de otra persona. Una descarga que falla se quita de la caché para poder reintentarla.
+
 ## Reacciones
 
 La API todavía no tiene endpoints de reacciones, así que hoy se guardan en el navegador (`localStorage`, clave `reactions:v1`).
