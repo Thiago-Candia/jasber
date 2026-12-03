@@ -509,6 +509,28 @@ describe("Conversation", () => {
       expect(FakeWebSocket.instances).toHaveLength(1);
     });
 
+    it("avisa con `onAccessLost` en vez de recargar cuando se pierde el acceso", async () => {
+      const loadMessages = vi.fn(() => Promise.resolve([message(1, "Hola equipo")]));
+      const onAccessLost = vi.fn();
+      renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath, onAccessLost });
+      await screen.findByText("Hola equipo");
+
+      act(() => FakeWebSocket.last.drop(4404));
+
+      expect(onAccessLost).toHaveBeenCalledTimes(1);
+      expect(loadMessages).toHaveBeenCalledTimes(1);
+    });
+
+    it("muestra las acciones del encabezado que recibe", async () => {
+      renderConversation({
+        loadMessages: () => Promise.resolve([]),
+        sendMessage: vi.fn(),
+        headerActions: <button type="button">Renombrar</button>
+      });
+
+      expect(await screen.findByRole("button", { name: "Renombrar" })).toBeInTheDocument();
+    });
+
     it("cierra la conexión al salir de la conversación", async () => {
       const { unmount } = renderConversation({
         loadMessages: () => Promise.resolve([]),
