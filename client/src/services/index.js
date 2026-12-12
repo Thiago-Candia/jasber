@@ -7,5 +7,6 @@ export { membershipService } from "./membership.service";
 export { channelService } from "./channel.service";
 export { directMessageService } from "./directMessage.service";
 export { attachmentService } from "./attachment.service";
+export { presenceService } from "./presence.service";
 export { openRealtime, CLOSE_UNAUTHORIZED, CLOSE_NOT_FOUND } from "./realtime";
 export { reactionService } from "./reaction.service";

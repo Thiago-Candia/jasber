@@ -14,6 +14,7 @@ const WorkspaceSidebar = ({
   workspace,
   channels,
   currentUser,
+  presence = {},
   isOpen,
   unreadCounts = {},
   onCreateChannel,
@@ -60,7 +61,7 @@ const WorkspaceSidebar = ({
                   {member.name}
                   {member.id === currentUser?.id && <span className="muted"> (vos)</span>}
                 </span>
-                <PresenceDot status={member.presence} />
+                <PresenceDot status={presence[member.id]} />
                 <UnreadBadge count={unreadCounts[`dm:${member.id}`]} />
               </NavLink>
             </li>
