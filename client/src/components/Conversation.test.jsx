@@ -191,6 +191,26 @@ describe("Conversation", () => {
       expect(screen.getByText("Gracias")).toBeInTheDocument();
     });
 
+    it("la vista previa y la cita usan el texto sin marcas de formato", async () => {
+      const sendMessage = vi.fn((body) => Promise.resolve(message(5, body, bruno)));
+      renderConversation({ loadMessages: () => Promise.resolve([message(1, "*hola* _mundo_")]), sendMessage });
+      const user = userEvent.setup();
+      await screen.findByText("hola");
+
+      await user.click((await screen.findAllByRole("button", { name: "Responder" }))[0]);
+
+      const preview = screen.getByText(/respondiendo a/i);
+
+      expect(preview).toHaveTextContent("hola mundo");
+      expect(preview).not.toHaveTextContent("*");
+      expect(preview).not.toHaveTextContent("_");
+
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Gracias");
+      await user.keyboard("{Enter}");
+
+      expect(sendMessage).toHaveBeenCalledWith("> Ana Pérez: hola mundo\nGracias");
+    });
+
     it("se puede cancelar con Escape", async () => {
       renderConversation({ loadMessages: () => Promise.resolve([message(1, "Hola equipo")]), sendMessage: vi.fn() });
       const user = userEvent.setup();
