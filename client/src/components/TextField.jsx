@@ -1,6 +1,6 @@
 import { useId } from "react";
 
-const TextField = ({ label, error, hint, className = "", ...inputProps }) => {
+const TextField = ({ label, error, hint, describedBy, className = "", ...inputProps }) => {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
   const errorId = error ? `${id}-error` : undefined;
@@ -14,7 +14,7 @@ const TextField = ({ label, error, hint, className = "", ...inputProps }) => {
         id={id}
         className="field__input"
         aria-invalid={Boolean(error)}
-        aria-describedby={[hintId, errorId].filter(Boolean).join(" ") || undefined}
+        aria-describedby={[hintId, errorId, describedBy].filter(Boolean).join(" ") || undefined}
         {...inputProps}
       />
       {hint && (
