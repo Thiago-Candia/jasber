@@ -16,7 +16,7 @@
 | M6. Canales | Naranja | `channels`, `channel_memberships` | `workspaces`, `users`, `memberships` |
 | M7. Mensajes y adjuntos | Amarillo | `messages`, `attachments` | `channels`, `users`, `channel_memberships` |
 | M8. Mensajes directos | Naranja | (`channels` con `kind='direct'`) | `channels`, `channel_memberships`, `messages`, `memberships` |
-| M9. Tiempo real (WebSocket) | — | — (no persiste) | `channels`, `channel_memberships`, `memberships` |
+| M9. Tiempo real (WebSocket) | — | `presence_connections` | `channels`, `channel_memberships`, `memberships`, `users` |
 | M10. Back-office (Django Admin) | — | — | todas |
 | M11. Archivos (avatar e imagen) | — | (columnas `users.avatar`, `workspaces.image`) | `users`, `workspaces` |
 | Transversal | — | — | — |
@@ -143,12 +143,12 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 
 ## M9. Tiempo real (WebSocket)
 
-- **Propósito:** entregar mensajes nuevos y borrados sin recargar.
-- **Persistencia:** ninguna. Los eventos viajan por Django Channels (`CHANNEL_LAYERS`: Redis en producción, memoria si no hay `REDIS_URL`).
-- **Endpoint:** `ws(s)://<host>/ws/channels/<id>/?token=<jwt>` (`chat/routing.py`, `chat/consumers.py`). Cierra con `4401` (token ausente, inválido o vencido) o `4404` (canal inexistente o no accesible).
-- **Eventos al cliente:** `message.created`, `message.deleted`, además de avisos de canal borrado y cambio de acceso (`chat/realtime.py`). Se emiten después del commit desde las vistas REST.
+- **Propósito:** entregar mensajes nuevos y borrados sin recargar, y mostrar quién está en línea.
+- **Persistencia:** los eventos viajan por Django Channels (`CHANNEL_LAYERS`: Redis en producción, memoria si no hay `REDIS_URL`). Solo la presencia persiste: un registro por socket de workspace abierto en `presence_connections` (`chat/presence.py`).
+- **Endpoints:** `ws(s)://<host>/ws/channels/<id>/?token=<jwt>`, `ws(s)://<host>/ws/workspaces/<id>/direct_messages/<user_id>/?token=<jwt>` y `ws(s)://<host>/ws/workspaces/<id>/?token=<jwt>` (`chat/routing.py`, `chat/consumers.py`). Cierran con `4401` (token ausente, inválido o vencido) o `4404` (canal o workspace inexistente o no accesible). `GET /workspaces/:id/presence` da el estado inicial de los miembros (`workspaces/views.py`, `presence_list`).
+- **Eventos al cliente:** `message.created`, `message.deleted` y `presence.changed`, además de avisos de canal borrado y cambio de acceso (`chat/realtime.py`). Los de mensajes se emiten después del commit desde las vistas REST; los de presencia, al abrirse el primer socket de workspace de una persona o cerrarse el último.
 - **Reglas:** el acceso se revalida: se corta si al usuario lo quitan del workspace, se borra el workspace o el canal, o vence el JWT (`chat/consumers.py`; ver [server/tiempo-real.md](server/tiempo-real.md#códigos-de-cierre)).
-- **Frontend:** **no lo consume todavía** (no hay `WebSocket` en `client/src`).
+- **Frontend:** `services/realtime.js`, que usan `useMessages` (conversación abierta) y `usePresence` (presencia del workspace, con `presence.service.js`).
 
 ## M10. Back-office (Django Admin)
 
@@ -200,4 +200,5 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 | `GET/PATCH/DELETE channels/:id`, `DELETE messages/:id` | No |
 | `GET attachments/:id` y el campo `files` de `POST …/messages` | No |
 | WebSocket `/ws/channels/:id/` | No |
+| `GET workspaces/:id/presence` y WebSocket `/ws/workspaces/:id/` | Sí (`usePresence`) |
 | `DELETE logout` | No (el cierre de sesión es local: `AuthContext.logout`) |

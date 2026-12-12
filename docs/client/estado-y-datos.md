@@ -33,6 +33,16 @@ Quien borra un canal o el espacio de trabajo también recibe ese cierre, a veces
 
 Los cambios que no cierran la conversación abierta (un canal renombrado, otro canal borrado) se ven al recargar la lista de canales. Si a alguien lo quitan mientras no tiene ninguna conversación abierta, no hay socket que avise: la próxima llamada a la API responde 404 y la pantalla muestra ese error.
 
+## Presencia
+
+`WorkspaceScreen` llama a `usePresence(workspaceId)` mientras el espacio de trabajo está en pantalla y pasa el resultado (`{ [userId]: "online" | "away" }`) a `WorkspaceSidebar` y, por el contexto del `Outlet`, a `DirectMessageScreen`.
+
+- Abre el socket del espacio de trabajo (`presenceService.realtimePath`, `/ws/workspaces/:id/`), aparte del de la conversación: queda abierto aunque se cambie de canal, así la persona no aparece ausente y en línea en cada navegación. El servidor cuenta ese socket como "en línea" (ver [server/tiempo-real.md](../server/tiempo-real.md#presencia)).
+- Cada vez que el socket se abre (también al reconectarse), pide el estado de todos (`presenceService.getAll`) y lo reemplaza, porque mientras estuvo desconectado pudo perderse cambios.
+- Aplica cada `presence.changed` al instante. Los que llegan mientras se espera el estado inicial se vuelven a aplicar sobre él, para que una respuesta más vieja no pise un cambio más nuevo. Si el socket se reconecta antes de que llegue la respuesta, solo se usa la del último pedido.
+- Al cambiar de espacio de trabajo se cierra el socket anterior y se empieza sin estados, en vez de mostrar los del espacio anterior.
+- El `ping` de `openRealtime` (cada 25 segundos) es también la señal de vida que el servidor usa para no contar conexiones caídas.
+
 ## Adjuntos
 
 - `buildMessageBody(body, files)` arma el cuerpo del envío: sin archivos manda JSON (`{ body }`); con archivos, `FormData` con `body` (si hay texto) y un `files` por archivo. `httpClient` no fija `Content-Type` para `FormData`, así el navegador agrega el `boundary`.
