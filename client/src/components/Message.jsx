@@ -1,6 +1,6 @@
 import * as m from "motion/react-m";
 import { lazy, Suspense } from "react";
-import { formatMessageTime } from "../utils/format";
+import { formatMessageTime, sameId } from "../utils/format";
 import Avatar from "./Avatar";
 import MessageAttachments from "./MessageAttachments";
 import MessageReactions from "./MessageReactions";
@@ -24,7 +24,8 @@ const Message = ({
   onToggleReaction,
   onReply,
   onRetrySend,
-  onDiscard
+  onDiscard,
+  onDelete
 }) => {
   const sender = message.sender || {};
   const senderName = sender.name || sender.email || "Usuario";
@@ -110,6 +111,7 @@ const Message = ({
               message={message}
               onReact={(emoji) => onToggleReaction(message.id, emoji)}
               onReply={onReply}
+              onDelete={currentUserId != null && sameId(sender.id, currentUserId) ? onDelete : null}
             />
           </Suspense>
         )}

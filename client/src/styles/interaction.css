@@ -261,6 +261,15 @@
   color: var(--color-on-ink);
 }
 
+.menu__item--danger {
+  color: var(--color-danger);
+}
+
+.menu__item--danger[data-highlighted] {
+  background: var(--color-danger);
+  color: var(--color-on-ink);
+}
+
 @keyframes pop-in {
   from {
     opacity: 0;
