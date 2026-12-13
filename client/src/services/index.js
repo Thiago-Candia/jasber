@@ -6,6 +6,7 @@ export { workspaceService } from "./workspace.service";
 export { membershipService } from "./membership.service";
 export { channelService } from "./channel.service";
 export { directMessageService } from "./directMessage.service";
+export { messageService } from "./message.service";
 export { attachmentService } from "./attachment.service";
 export { openRealtime, CLOSE_UNAUTHORIZED, CLOSE_NOT_FOUND } from "./realtime";
 export { reactionService } from "./reaction.service";
