@@ -1,5 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { addAttachments, formatBytes } from "../utils/attachments";
+import { applyFormat } from "../utils/messageFormat";
+
+const insertWithHistory = (text) => {
+  try {
+    return typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
+  } catch {
+    return false;
+  }
+};
+
+const FORMAT_BUTTONS = [
+  { format: "bold", label: "Negrita", hint: "Ctrl/Cmd+B", shortcuts: "Control+B Meta+B", content: <strong>B</strong> },
+  { format: "italic", label: "Cursiva", hint: "Ctrl/Cmd+I", shortcuts: "Control+I Meta+I", content: <em>I</em> },
+  { format: "strike", label: "Tachado", content: <s>S</s> },
+  { format: "code", label: "Código en línea", content: <code>{"<>"}</code> },
+  { format: "block", label: "Bloque de código", content: <code>{"{ }"}</code> }
+];
 
 const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply }) => {
   const [body, setBody] = useState("");
@@ -8,12 +25,40 @@ const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply
   const formRef = useRef(null);
   const inputRef = useRef(null);
   const fileInputRef = useRef(null);
+  const selectionRef = useRef(null);
   const trimmed = body.trim();
   const canSend = (Boolean(trimmed) || files.length > 0) && !disabled;
 
   useEffect(() => {
     if (replyTo) inputRef.current?.focus();
   }, [replyTo]);
+
+  useLayoutEffect(() => {
+    const selection = selectionRef.current;
+
+    if (!selection || !inputRef.current) return;
+
+    selectionRef.current = null;
+    inputRef.current.focus();
+    inputRef.current.setSelectionRange(selection.selectionStart, selection.selectionEnd);
+  }, [body]);
+
+  const applyFormatting = (format) => {
+    const input = inputRef.current;
+
+    if (!input || disabled) return;
+
+    const result = applyFormat(body, input.selectionStart, input.selectionEnd, format);
+    input.focus();
+
+    if (insertWithHistory(result.inserted)) {
+      input.setSelectionRange(result.selectionStart, result.selectionEnd);
+      return;
+    }
+
+    selectionRef.current = result;
+    setBody(result.value);
+  };
 
   const addFiles = (incoming) => {
     const result = addAttachments(files, incoming);
@@ -63,7 +108,19 @@ const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply
   };
 
   const handleKeyDown = (event) => {
-    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    const key = event.key.toLowerCase();
+
+    const isShortcut =
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.shiftKey &&
+      !event.nativeEvent.isComposing &&
+      (key === "b" || key === "i");
+
+    if (isShortcut) {
+      event.preventDefault();
+      applyFormatting(key === "b" ? "bold" : "italic");
+    } else if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       formRef.current?.requestSubmit();
     } else if (event.key === "Escape" && replyTo) {
@@ -107,6 +164,23 @@ const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply
           ))}
         </ul>
       )}
+      <div className="composer__toolbar" role="group" aria-label="Formato de texto">
+        {FORMAT_BUTTONS.map(({ format, label, hint, shortcuts, content }) => (
+          <button
+            key={format}
+            type="button"
+            className="icon-button composer__format"
+            onClick={() => applyFormatting(format)}
+            disabled={disabled}
+            aria-label={label}
+            aria-keyshortcuts={shortcuts}
+            onMouseDown={(event) => event.preventDefault()}
+            title={hint ? `${label} (${hint})` : label}
+          >
+            <span aria-hidden="true">{content}</span>
+          </button>
+        ))}
+      </div>
       <div className="composer__box">
         <input
           ref={fileInputRef}

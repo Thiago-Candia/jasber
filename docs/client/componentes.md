@@ -25,7 +25,31 @@ Al responder un mensaje que ya era una respuesta, se cita solo lo que escribió 
 
 ### `Message`
 
-Una respuesta se guarda en el cuerpo del mensaje como primera línea `> Nombre: texto citado`, seguida del mensaje nuevo. `Message` separa esa línea para mostrar la cita.
+Una respuesta se guarda en el cuerpo del mensaje como primera línea `> Nombre: texto citado`, seguida del mensaje nuevo. `Message` separa esa línea para mostrar la cita; la cita se muestra como texto plano, sin formato. El resto del cuerpo se muestra formateado (ver [Formato de texto](#formato-de-texto)).
+
+### Formato de texto
+
+El formato viaja dentro de `body` como texto con marcas livianas; la API no lo conoce ni lo valida.
+
+| Formato | Sintaxis |
+|---|---|
+| Negrita | `*texto*` |
+| Cursiva | `_texto_` |
+| Tachado | `~texto~` |
+| Código en línea | `` `texto` `` |
+| Bloque de código | ```` ```texto``` ```` (puede ocupar varias líneas) |
+| Enlace | `http://...` o `https://...`, detectado solo |
+
+- `utils/messageFormat.js` es un módulo puro: `parseMessage(texto)` devuelve una lista de nodos (`text`, `bold`, `italic`, `strike`, `code`, `block`, `link`) y `FormattedText` los convierte en elementos de React. No se genera HTML ni se usa `dangerouslySetInnerHTML`: cualquier `<etiqueta>` queda como texto.
+- Una marca abre solo si va pegada al texto que sigue, no está pegada a una letra o número anterior y no se repite (`**` queda como texto), y cierra si va pegada al texto previo y no a una letra o número posterior. Por eso `2 * 3 * 4` y `nombre_de_variable` no se formatean. Un formato no cruza saltos de línea y las marcas sin cierre quedan como texto.
+- Negrita, cursiva y tachado se pueden anidar (`*hola _mundo_*`) y pueden contener enlaces.
+- El contenido de código (en línea y bloque) no se interpreta: no hay formato ni enlaces adentro, y sus marcas no cierran un formato externo.
+- Solo se crean enlaces `http` y `https` (se valida con `URL`); `javascript:`, `data:` y los demás esquemas quedan como texto. Abren con `target="_blank"` y `rel="noopener noreferrer"`. Se descartan del enlace los signos finales (`. , ; : ! ? ' " * _ ~ ]`) y el `)` que no tiene su `(`.
+- Los saltos de línea se respetan (`white-space: pre-wrap`). El salto pegado a un bloque de código no suma una línea vacía.
+- Seguridad y costo: no se crean enlaces con usuario o contraseña (`https://google.com@evil.com` queda como texto) y un bloque de código vacío (` `````` `) queda como texto. El costo del intérprete es lineal en la práctica: si un marcador no encuentra cierre en una línea, las aperturas posteriores de ese marcador en la misma línea no lo vuelven a buscar; si una URL candidata se rechaza (host inválido o con credenciales), no se vuelve a evaluar ninguna posición dentro de ese tramo; y una URL se lee hasta un máximo de 2048 caracteres. Estas memorias valen por cada texto que se interpreta (el texto de un mensaje, de un tramo entre bloques de código o el interior de un formato). Aun así, un mensaje de más de `MAX_FORMAT_LENGTH` (20 000 caracteres) se muestra como texto plano, sin formato ni enlaces. `FormattedText` memoriza el resultado por texto (`useMemo`).
+- Donde se muestra un texto corto se usa `toPlainText`, que quita las marcas y deja el contenido. `buildSnippet` (`Conversation.jsx`) quita la cita anterior, pasa el cuerpo por `toPlainText` y recién después corta a 80 caracteres. Ese snippet es el que se muestra en "Respondiendo a" y el que se guarda como cita al responder, así que la cita nunca muestra asteriscos ni cortes a mitad de una marca.
+- Copiar un mensaje (`MessageActions`) copia el `body` original, con las marcas: es el texto que la persona escribió y lo que el servidor guarda.
+- `Message` renderiza el cuerpo dentro de un `div` (no un `p`) porque los bloques de código son `pre`.
 
 ### `MessageActions`
 
@@ -51,6 +75,8 @@ Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje:
 - Cada archivo rechazado muestra su motivo en una lista con `role="alert"`. El mismo archivo (mismo nombre, tamaño y fecha) no se agrega dos veces.
 - El input se vacía después de cada elección, para poder volver a elegir un archivo que se quitó.
 - Se puede enviar un mensaje solo con adjuntos, sin texto.
+- Sobre el campo hay un grupo de formato (`role="group"` con nombre "Formato de texto"; no es un `toolbar` para no tener que implementar tabindex rotativo, así que cada botón es una parada de Tab) con botones accesibles: negrita, cursiva, tachado, código en línea y bloque de código. Cada uno envuelve el texto seleccionado con sus marcas (`applyFormat`); sin selección inserta las marcas y deja el cursor en el medio. Los botones no toman el foco con el mouse o el toque (`mousedown` con `preventDefault`), así el campo no lo pierde ni el teclado del celular se cierra. El formato se inserta con `document.execCommand("insertText")` para que Ctrl+Z lo deshaga; si el navegador no lo soporta (o devuelve `false`, como jsdom) se actualiza el estado directamente y el deshacer nativo se pierde. Después de aplicar el formato el campo queda enfocado con el texto seleccionado.
+- Atajos: Ctrl/Cmd+B (negrita) y Ctrl/Cmd+I (cursiva), anunciados con `aria-keyshortcuts`. No actúan con Shift, Alt ni mientras se compone con un IME. Los botones miden `--touch-target` y solo se reducen a 32 px con `@media (hover: hover)`. Los botones se deshabilitan junto con el compositor.
 
 ### `MessageAttachments`
 

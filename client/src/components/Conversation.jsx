@@ -3,6 +3,7 @@ import { messageService } from "../services";
 import { useMessages } from "../hooks/useMessages";
 import { useReactions } from "../hooks/useReactions";
 import { latestTimestamp, readLastSeen, writeLastSeen } from "../utils/lastSeen";
+import { toPlainText } from "../utils/messageFormat";
 import ConfirmDialog from "./ConfirmDialog";
 import MessageComposer from "./MessageComposer";
 import MessageList from "./MessageList";
@@ -12,7 +13,7 @@ import TypingIndicator from "./TypingIndicator";
 const SNIPPET_LENGTH = 80;
 
 const buildSnippet = (body = "") => {
-  const text = body.replace(/^> [^\n]*\n/, "");
+  const text = toPlainText(body.replace(/^> [^\n]*\n/, ""));
   const firstLine = text.split("\n")[0];
 
   return firstLine.length > SNIPPET_LENGTH ? `${firstLine.slice(0, SNIPPET_LENGTH)}…` : firstLine;
