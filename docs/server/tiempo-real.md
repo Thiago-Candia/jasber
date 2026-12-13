@@ -11,7 +11,7 @@ ws(s)://<host>/ws/workspaces/<id>/direct_messages/<user_id>/?token=<jwt>
 - Si quien se conecta no es miembro del workspace, o la otra persona no lo es, el socket se cierra con `4404`.
 
 - Los navegadores no permiten headers en WebSocket, por eso el JWT viaja en el query string.
-- El frontend vive en otro origen (Vercel): el WebSocket acepta los mismos orígenes que CORS (`OriginValidator` en `config/asgi.py`).
+- El frontend vive en otro origen (otro servicio de Railway): el WebSocket acepta los mismos orígenes que CORS (`OriginValidator` en `config/asgi.py`).
 - El socket se suscribe a sus grupos antes de aceptar la conexión, así no se pierde ningún evento posterior al handshake.
 
 ## Códigos de cierre

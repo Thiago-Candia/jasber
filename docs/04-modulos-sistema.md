@@ -186,7 +186,7 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 | Salud | `GET /up` |
 | Datos de prueba | `python manage.py seed` (`core/management/commands/seed.py`) |
 | Cliente HTTP | `client/src/services/httpClient.js` (`API_URL` desde `VITE_URL_API`) |
-| Despliegue | `server/Dockerfile` + `railway.json`; frontend en Vercel (`client/vercel.json`); sin CI configurado (ruff y pytest se corren a mano) |
+| Despliegue | `server/Dockerfile` + `railway.json`; frontend también en Railway (`client/Dockerfile` + Caddy); sin CI configurado (ruff y pytest se corren a mano) |
 
 ## Cobertura de la API por el cliente
 

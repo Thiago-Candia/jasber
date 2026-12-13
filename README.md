@@ -61,7 +61,7 @@ Se sirve en `http://localhost:3000`. Detalles, tests y despliegue en `server/REA
 
 ### Datos de prueba
 
-`python manage.py seed` crea las cuentas `admin@example.com` y `ana@example.com` (contraseña `password123`) dentro del workspace "Equipo Jasber".
+`python manage.py seed` crea las cuentas `admin@example.com` y `ana@example.com` (contraseña `password123`) dentro del workspace "Equipo Jasber". Es solo para desarrollo: en producción el comando no corre.
 
 ## Variables de entorno
 
@@ -88,6 +88,7 @@ La lista completa está en `server/.env.example`.
 | `npm run test:watch` | Tests en modo observador |
 | `npm run preview` | Sirve el build localmente |
 
-## Despliegue del frontend
+## Despliegue
 
-`client/vercel.json` reescribe todas las rutas a `index.html` para el enrutado del lado del cliente. Define `VITE_URL_API` en el panel de Vercel.
+Backend y frontend se despliegan en Railway, cada uno con su `Dockerfile` y `railway.json`. Paso a paso en
+[docs/despliegue-railway.md](docs/despliegue-railway.md).
