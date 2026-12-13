@@ -71,3 +71,4 @@ Cuando existan los endpoints, alcanza con reemplazar el cuerpo de las funciones 
 
 - `utils/theme.js` guarda el tema elegido. Sin almacenamiento disponible, el tema vale solo para esa visita.
 - `main.jsx` aplica el tema antes del primer render, para que no haya un destello con el tema equivocado.
+- `applyTheme` también actualiza `<meta name="theme-color">` con el color de `THEME_COLORS` del tema elegido, para que la barra del navegador y la de la app instalada acompañen al tema (ver [estilos.md](estilos.md#aplicación-instalable)).

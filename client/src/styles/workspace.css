@@ -1,15 +1,18 @@
 .workspace {
   height: 100%;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 0 var(--safe-right) 0 var(--safe-left);
+  background: var(--color-surface);
 }
 
 .workspace__topbar {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.5rem 1rem;
+  padding: calc(0.5rem + var(--safe-top)) 1rem 0.5rem;
   border-bottom: 1px solid var(--color-border-strong);
   background: var(--color-surface);
 }
@@ -72,7 +75,8 @@
   width: 260px;
   flex-shrink: 0;
   overflow-y: auto;
-  padding: 1rem 0.75rem;
+  overscroll-behavior: contain;
+  padding: 1rem 0.75rem calc(1rem + var(--safe-bottom));
   border-right: 1px solid var(--color-border-strong);
   background: var(--color-surface-muted);
   display: flex;
@@ -151,7 +155,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--color-accent);
+  color: var(--color-accent-text);
   font-weight: 600;
   text-align: left;
   cursor: pointer;
@@ -159,6 +163,20 @@
 
 .sidebar__action:hover {
   background: var(--color-accent-soft);
+}
+
+.sidebar__footer {
+  display: none;
+}
+
+.sidebar__footer .sidebar-link {
+  width: 100%;
+  min-height: var(--touch-target);
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .welcome {
@@ -246,6 +264,11 @@
   inset: 0;
 }
 
+.message-list [data-virtuoso-scroller],
+.message-list--centered {
+  overscroll-behavior: contain;
+}
+
 .message-list__spacer {
   height: 0.75rem;
 }
@@ -316,7 +339,7 @@
 }
 
 .composer {
-  padding: 0.75rem 1.5rem 1.25rem;
+  padding: 0.75rem 1.5rem max(1.25rem, calc(0.5rem + var(--safe-bottom)));
 }
 
 .composer__box {
@@ -359,7 +382,7 @@
   border: 1px solid var(--color-accent);
   border-radius: var(--radius-sm);
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   cursor: pointer;
 }
 
@@ -387,7 +410,7 @@
 
   .workspace__topbar {
     gap: 0.4rem;
-    padding: 0.4rem 0.75rem;
+    padding: calc(0.4rem + var(--safe-top)) 0.75rem 0.4rem;
   }
 
   .workspace__topbar .brand__name,
@@ -426,6 +449,66 @@
 
   .message {
     padding: 0.15rem 1rem;
+  }
+}
+
+@media (max-width: 400px) {
+  .workspace__topbar {
+    gap: 0.25rem;
+    padding: calc(0.4rem + var(--safe-top)) 0.5rem 0.4rem;
+  }
+
+  .workspace__topbar .brand,
+  .workspace__topbar .theme-toggle {
+    display: none;
+  }
+
+  .conversation__header {
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+  }
+
+  .conversation__header,
+  .composer {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .message {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+
+  .composer__box {
+    gap: 0.25rem;
+    padding: 0.25rem;
+  }
+
+  .conversation__heading {
+    flex: 1 1 10rem;
+  }
+
+  .sidebar__footer {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    margin-top: auto;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--color-border);
+  }
+
+  .workspace__name {
+    flex-shrink: 0;
+    padding: 0 0.4rem;
+  }
+
+  .workspace__name span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
@@ -484,6 +567,7 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
 }
 
@@ -525,7 +609,7 @@
 
 .member__role--owner {
   background: var(--color-accent-soft);
-  color: var(--color-accent);
+  color: var(--color-accent-text);
 }
 
 .member__confirm {
