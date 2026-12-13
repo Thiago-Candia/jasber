@@ -130,8 +130,8 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 
 - **Límites (solo en la vista):** 10 adjuntos por mensaje, 10 MB cada uno, extensiones ejecutables bloqueadas (`chat/views.py:27-39`; `MAX_ATTACHMENT_SIZE_MB`, `MAX_ATTACHMENTS_PER_MESSAGE`, `BLOCKED_ATTACHMENT_EXTENSIONS`).
 - **Almacenamiento:** `PrivateFileSystemStorage` (`chat/models.py:144-158`): fuera de `/media/`, sin URL pública.
-- **Frontend:** `Conversation`, `MessageList`, `Message`, `MessageComposer`, `channel.service.js` (`getMessages`, `sendMessage` con `body`).
-- **Observaciones:** **el cliente aún no envía ni muestra adjuntos** ni consume `DELETE /messages/:id`. Los mensajes no se editan. Reacciones, "mensajes nuevos" (última lectura), presencia e indicador de escritura existen en la interfaz (`MessageReactions`, `UnreadBadge`, `PresenceDot`, `TypingIndicator`) **sin tablas ni endpoints**: se guardan en `localStorage` (H15). Archivos huérfanos al borrar en cascada (H16).
+- **Frontend:** `Conversation`, `MessageList`, `Message`, `MessageComposer`, `channel.service.js` (`getMessages`, `sendMessage` con `body`), `message.service.js` (`remove`: borrar mensajes propios).
+- **Observaciones:** **el cliente aún no envía ni muestra adjuntos**. Los mensajes no se editan. Reacciones, "mensajes nuevos" (última lectura), presencia e indicador de escritura existen en la interfaz (`MessageReactions`, `UnreadBadge`, `PresenceDot`, `TypingIndicator`) **sin tablas ni endpoints**: se guardan en `localStorage` (H15). Archivos huérfanos al borrar en cascada (H16).
 
 ## M8. Mensajes directos
 
@@ -196,8 +196,9 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 | `GET/POST workspaces`, `POST workspaces/:id/invite`, `POST join/:token` | Sí |
 | `GET/POST workspaces/:id/channels` (solo `name`), `GET/POST channels/:id/messages` (solo `body`) | Sí |
 | `GET/POST workspaces/:id/direct_messages/:user_id` | Sí |
+| `DELETE messages/:id` | Sí |
 | `GET/PATCH/DELETE workspaces/:id`, `workspaces/:id/memberships` (3 operaciones) | No |
-| `GET/PATCH/DELETE channels/:id`, `DELETE messages/:id` | No |
+| `GET/PATCH/DELETE channels/:id` | No |
 | `GET attachments/:id` y el campo `files` de `POST …/messages` | No |
 | WebSocket `/ws/channels/:id/` | No |
 | `DELETE logout` | No (el cierre de sesión es local: `AuthContext.logout`) |

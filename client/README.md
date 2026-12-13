@@ -232,6 +232,7 @@ export const channelService = {
 | `channelService.sendMessage` | POST | `/channels/:id/messages` |
 | `directMessageService.getMessages` | GET | `/workspaces/:id/direct_messages/:user_id` |
 | `directMessageService.sendMessage` | POST | `/workspaces/:id/direct_messages/:user_id` |
+| `messageService.remove` | DELETE | `/messages/:id` |
 
 La API devuelve solo el `invite_token`. El link completo (`<origen del front>/join/<token>`) lo arma `InviteModal`.
 
@@ -276,6 +277,6 @@ Comportamientos actuales que conviene conocer. Están confirmados en el código 
 - **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
 - **Administración solo para el dueño**: quien creó el espacio de trabajo puede editarlo, borrarlo, regenerar el link de invitación y renombrar o borrar canales (la API responde 403 a cualquier otra persona, y la interfaz ni siquiera muestra esas acciones). El tipo de un canal (público o privado) no se puede cambiar después de crearlo: la API no lo permite.
 - **Miembros**: "Ver miembros" (en la barra lateral) lista a cada persona con su email y su rol. El dueño agrega personas por email (tienen que tener cuenta) y las quita; quien no es dueño puede salir del espacio de trabajo. El dueño no puede salir: para dejar de usarlo, lo borra.
-- **Acciones sin interfaz**: la API permite borrar mensajes, pero la interfaz todavía no lo ofrece.
+- **Borrar mensajes**: en "Más opciones" de un mensaje propio ya enviado aparece "Borrar", con confirmación. El mensaje desaparece al instante (con sus adjuntos) y, si la API falla, vuelve a su lugar con un aviso. Los mensajes ajenos y los que todavía se están enviando no ofrecen la acción.
 - **Adjuntos**: se eligen con el clip, pegándolos o arrastrándolos al campo de texto (hasta 10 archivos de 10 MB por mensaje, sin ejecutables; los mismos límites que valida la API). No tienen URL pública: tanto la vista previa de imágenes como la descarga piden el archivo con el token (`attachmentService`). No hay barra de progreso de subida y solo las imágenes PNG, JPEG, GIF, WebP y AVIF muestran vista previa.
 - **Avatar al registrarse**: el registro pide nombre, email y contraseña. La foto se sube después, desde el perfil.

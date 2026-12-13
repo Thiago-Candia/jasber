@@ -31,9 +31,15 @@ Una respuesta se guarda en el cuerpo del mensaje como primera línea `> Nombre: 
 
 Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje: copiar, responder, reaccionar y borrar.
 
+- "Borrar" está en el menú "Más opciones" y solo aparece si `Message` recibe `onDelete`, que pasa únicamente en mensajes propios ya enviados (los pendientes o fallidos no montan la barra y los ajenos no reciben `onDelete`). Al elegirla, `Conversation` abre un `ConfirmDialog`; recién al confirmar se llama a `useMessages.remove`. El diálogo se cierra al confirmar, sin esperar a la API (el resultado se ve en la lista o en el aviso), y también se cierra solo si el mensaje desaparece mientras está abierto (por ejemplo, porque otra sesión lo borró). La comparación del autor usa `sameId`.
+- Al elegir "Borrar", `MessageActions` recién llama a `onDelete` en el `onCloseAutoFocus` del menú, y ahí cancela que Radix devuelva el foco a "Más opciones". Si el diálogo se abriera antes, el menú (modal) le sacaría el foco y quedaría en `body`, detrás del diálogo.
 - `Message` la carga con `lazy`, junto con los componentes de Radix que usa (menú, popover, tooltip), porque la barra recién se ve al pasar el mouse.
 - El selector de emojis se carga con `lazy` dentro de la barra. `WorkspaceScreen` lo precarga en un rato libre para que el primer uso no espere la descarga.
 - Al cerrar un popover, Radix devuelve el foco al botón y el tooltip quedaba abierto. Por eso `skipTooltipOnProgrammaticFocus` no abre el tooltip cuando el foco no es visible; con teclado (foco visible) sí se muestra.
+
+### Borrar un mensaje
+
+`useMessages.remove(message)` quita el mensaje de la lista antes de llamar a `DELETE /messages/:id` (`messageService.remove`, el mismo endpoint para canales y directos). Si la API falla, lo vuelve a insertar en orden cronológico (`created_at` y, si empatan, `id`; no por índice, porque la lista pudo cambiar mientras tanto) y muestra un aviso (`toast.error`). Si responde 404 (otra sesión ya lo borró) no lo restaura. Si el mensaje ya no está en la lista cuando se llama a `remove`, no hace nada. Los ids borrados se recuerdan durante la conversación: el historial que se vuelve a pedir al reconectar el WebSocket los descarta, para que una respuesta pedida antes del borrado no lo haga reaparecer. El evento `message.deleted` del WebSocket también quita el mensaje y es idempotente: si ya no está en la lista, no hace nada, así que no choca con el borrado optimista ni con el de otras sesiones. Los adjuntos se borran junto con el mensaje en la API. Tras recargar, el mensaje no vuelve porque lo borró el servidor.
 
 ### `MessageComposer`
 
