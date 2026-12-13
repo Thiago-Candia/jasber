@@ -7,6 +7,10 @@ export class FakeWebSocket {
     return FakeWebSocket.instances.at(-1);
   }
 
+  static lastFor(path) {
+    return FakeWebSocket.instances.findLast((socket) => new URL(socket.url).pathname === path);
+  }
+
   constructor(url) {
     this.url = url;
     this.sent = [];

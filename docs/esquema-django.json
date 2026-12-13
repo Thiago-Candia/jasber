@@ -4,6 +4,7 @@
   "accounts.0002_db_defaults",
   "chat.0001_initial",
   "chat.0002_db_defaults",
+  "chat.0003_presence_connections",
   "workspaces.0001_initial",
   "workspaces.0002_db_defaults"
  ],
@@ -1003,6 +1004,108 @@
      "through": "memberships"
     }
    ],
+   "ordering": [
+    "id"
+   ]
+  },
+  "presence_connections": {
+   "app": "chat",
+   "model": "PresenceConnection",
+   "model_line": 177,
+   "columns": [
+    {
+     "field": "id",
+     "name": "id",
+     "django_field": "BigAutoField",
+     "pg_type": "bigint",
+     "null": false,
+     "pk": true,
+     "unique": false,
+     "index": false,
+     "db_default": null,
+     "check": null,
+     "model_line": null,
+     "fk": null,
+     "choices": null,
+     "max_length": null,
+     "verbose": "ID"
+    },
+    {
+     "field": "channel_name",
+     "name": "channel_name",
+     "django_field": "CharField",
+     "pg_type": "varchar(255)",
+     "null": false,
+     "pk": false,
+     "unique": true,
+     "index": false,
+     "db_default": null,
+     "check": null,
+     "model_line": 179,
+     "fk": null,
+     "choices": null,
+     "max_length": 255,
+     "verbose": "channel name"
+    },
+    {
+     "field": "last_seen_at",
+     "name": "last_seen_at",
+     "django_field": "DateTimeField",
+     "pg_type": "timestamp with time zone",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": true,
+     "db_default": null,
+     "check": null,
+     "model_line": 180,
+     "fk": null,
+     "choices": null,
+     "max_length": null,
+     "verbose": "last seen at"
+    },
+    {
+     "field": "created_at",
+     "name": "created_at",
+     "django_field": "DateTimeField",
+     "pg_type": "timestamp with time zone",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": false,
+     "db_default": null,
+     "check": null,
+     "model_line": 181,
+     "fk": null,
+     "choices": null,
+     "max_length": null,
+     "verbose": "created at"
+    },
+    {
+     "field": "user",
+     "name": "user_id",
+     "django_field": "ForeignKey",
+     "pg_type": "bigint",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": true,
+     "db_default": null,
+     "check": null,
+     "model_line": 178,
+     "fk": {
+      "table": "users",
+      "column": "id",
+      "on_delete": "CASCADE",
+      "related_name": "presence_connections"
+     },
+     "choices": null,
+     "max_length": null,
+     "verbose": "user"
+    }
+   ],
+   "constraints": [],
+   "m2m": [],
    "ordering": [
     "id"
    ]

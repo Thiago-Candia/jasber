@@ -7,11 +7,11 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.accounts.models import User
-from apps.chat import realtime
+from apps.chat import presence, realtime
 from apps.chat.models import Channel
 from apps.core.exceptions import errors_response
 from apps.core.images import ensure_image
-from apps.core.serialization import serialize_member, serialize_workspace
+from apps.core.serialization import serialize_member, serialize_presence, serialize_workspace
 from apps.core.validation import Errors
 from apps.core.views import param, text_param
 from apps.workspaces.models import Membership, Workspace
@@ -142,3 +142,10 @@ def membership_detail(request, workspace_id, pk):
         membership.delete()
         realtime.broadcast_access_changed([membership.user_id])
     return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+@api_view(["GET"])
+def presence_list(request, workspace_id):
+    workspace = get_member_workspace(request.user, workspace_id)
+    statuses = presence.statuses_for([member.id for member in workspace.members.all()])
+    return Response([serialize_presence(user_id, status) for user_id, status in statuses.items()])

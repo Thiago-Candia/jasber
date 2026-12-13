@@ -172,3 +172,17 @@ class Attachment(models.Model):
 
     def __str__(self):
         return self.filename
+
+
+class PresenceConnection(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="presence_connections")
+    channel_name = models.CharField(max_length=255, unique=True)
+    last_seen_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "presence_connections"
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.user} ({self.channel_name})"

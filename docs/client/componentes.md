@@ -115,7 +115,7 @@ Sin texto escrito no hay nivel.
 
 ## Presencia y no leídos
 
-- `PresenceDot`: punto de presencia. Si `status` no es un valor conocido no dibuja nada, así puede quedar puesto en la interfaz hasta que la API informe quién está conectado.
+- `PresenceDot`: punto de presencia (`online`, `away` u `offline`). Si `status` no es un valor conocido no dibuja nada: así no se muestra nada mientras todavía no llegó el estado inicial. Se usa en la lista de mensajes directos de `WorkspaceSidebar` y, con la prop `presence` de `Conversation`, al lado del título del directo (fuera del `h1`, para no cambiar el nombre accesible del encabezado).
 - `UnreadBadge`: contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene. La API todavía no informa no leídos: queda listo para cuando exista.
 
 ## Administración del espacio de trabajo

@@ -42,6 +42,17 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - `DELETE /workspaces/:id/memberships/:membership_id`: el dueño quita a cualquier miembro, y cualquier miembro puede borrar su propia membresía (salir). Quitar a otra persona sin ser dueño responde 403. El dueño no puede salir ni ser quitado: responde 422 con "El dueño no puede salir de su espacio de trabajo".
 - Al quitar a alguien se revocan al instante sus WebSocket (`broadcast_access_changed`).
 
+## Presencia
+
+`GET /workspaces/:id/presence` devuelve el estado de cada miembro del workspace, en el mismo orden que `members`:
+
+```json
+[{"user_id": 1, "status": "online"}, {"user_id": 2, "status": "away"}]
+```
+
+- `status` es `online` (tiene al menos un socket de workspace abierto) o `away` (ninguno). Los cambios posteriores llegan por el evento `presence.changed` del WebSocket; el diseño está en [tiempo-real.md](tiempo-real.md#presencia).
+- Como el resto de las rutas del workspace, quien no es miembro recibe 404.
+
 ## Parámetros
 
 - `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.

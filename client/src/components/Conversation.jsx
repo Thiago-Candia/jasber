@@ -6,6 +6,7 @@ import { latestTimestamp, readLastSeen, writeLastSeen } from "../utils/lastSeen"
 import ConfirmDialog from "./ConfirmDialog";
 import MessageComposer from "./MessageComposer";
 import MessageList from "./MessageList";
+import PresenceDot from "./PresenceDot";
 import TypingIndicator from "./TypingIndicator";
 
 const SNIPPET_LENGTH = 80;
@@ -20,6 +21,7 @@ const buildSnippet = (body = "") => {
 const Conversation = ({
   title,
   subtitle,
+  presence = null,
   placeholder,
   loadMessages,
   sendMessage,
@@ -71,9 +73,12 @@ const Conversation = ({
     <section className="conversation" aria-labelledby={titleId}>
       <header className="conversation__header">
         <div className="conversation__heading">
-          <h1 id={titleId} className="conversation__title">
-            {title}
-          </h1>
+          <div className="conversation__title-row">
+            <h1 id={titleId} className="conversation__title">
+              {title}
+            </h1>
+            <PresenceDot status={presence} />
+          </div>
           {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
           <p className="conversation__connection" role="status">
             {connection === "reconnecting" && "Sin conexión en vivo. Reconectando…"}

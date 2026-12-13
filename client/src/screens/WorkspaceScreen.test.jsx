@@ -228,7 +228,7 @@ describe("WorkspaceScreen: administración del espacio y sus canales", () => {
     await screen.findByRole("heading", { name: "# general" });
 
     channels = [design];
-    act(() => FakeWebSocket.last.drop(4404));
+    act(() => FakeWebSocket.lastFor("/ws/channels/10/").drop(4404));
 
     expect(await screen.findByRole("heading", { name: "Te damos la bienvenida a Equipo" })).toBeInTheDocument();
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/workspace\/5$/);
@@ -245,7 +245,7 @@ describe("WorkspaceScreen: administración del espacio y sus canales", () => {
     await screen.findByRole("heading", { name: "# general" });
 
     member = false;
-    act(() => FakeWebSocket.last.drop(4404));
+    act(() => FakeWebSocket.lastFor("/ws/channels/10/").drop(4404));
 
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/home$/));
     expect(await screen.findByRole("heading", { name: /tus espacios de trabajo/i })).toBeInTheDocument();

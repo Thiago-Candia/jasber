@@ -5,10 +5,12 @@
 ```
 ws(s)://<host>/ws/channels/<id>/?token=<jwt>
 ws(s)://<host>/ws/workspaces/<id>/direct_messages/<user_id>/?token=<jwt>
+ws(s)://<host>/ws/workspaces/<id>/?token=<jwt>
 ```
 
 - La ruta de mensajes directos replica la de la API REST: el cliente conoce el workspace y la persona, pero no el id del canal directo. `DirectMessageConsumer` lo resuelve con `Channel.direct_between` (creándolo si no existe) y después se comporta igual que el de canales: mismos eventos, grupos y códigos de cierre.
 - Si quien se conecta no es miembro del workspace, o la otra persona no lo es, el socket se cierra con `4404`.
+- `ws/workspaces/<id>/` es el socket del workspace (`WorkspaceConsumer`): el cliente lo abre mientras el workspace está en pantalla, sin importar qué conversación tenga abierta. Por él llega la presencia (ver [Presencia](#presencia)). Si quien se conecta no es miembro, se cierra con `4404`.
 
 - Los navegadores no permiten headers en WebSocket, por eso el JWT viaja en el query string.
 - El frontend vive en otro origen (otro servicio de Railway): el WebSocket acepta los mismos orígenes que CORS (`OriginValidator` en `config/asgi.py`).
@@ -21,7 +23,7 @@ Si el token no es válido o el canal no es accesible, el socket se acepta y se c
 | Código | Motivo |
 |---|---|
 | `4401` | Token ausente, inválido o vencido. |
-| `4404` | Canal inexistente o no accesible (también si se pierde el acceso después). En mensajes directos, también si alguna de las dos personas no es miembro del workspace. |
+| `4404` | Canal inexistente o no accesible (también si se pierde el acceso después). En mensajes directos, también si alguna de las dos personas no es miembro del workspace. En el socket del workspace, si quien se conecta no es miembro (o deja de serlo). |
 
 Mientras está abierto, el acceso se revoca al instante si al usuario lo quitan del workspace, se borra el workspace o el canal, o vence el JWT.
 
@@ -38,13 +40,51 @@ Eventos que envía el servidor:
 ```json
 {"event": "message.created", "message": { "...": "mismo JSON que la API REST" }}
 {"event": "message.deleted", "message_id": 123}
+{"event": "presence.changed", "user_id": 7, "status": "online"}
 ```
+
+`presence.changed` solo llega por el socket del workspace; los de mensajes solo por los sockets de canal y de directo.
+
+## Consumers (`apps/chat/consumers.py`)
+
+`RealtimeConsumer` resuelve lo común a todos los sockets como método plantilla: lee el JWT, cierra con `4401` o `4404`, se suscribe a los grupos, acepta, programa el cierre al vencer el token, responde los `ping` y revalida el acceso con `access.changed`. Cada subclase completa los pasos que cambian:
+
+| Paso | Para qué | `ChannelConsumer` / `DirectMessageConsumer` | `WorkspaceConsumer` |
+|---|---|---|---|
+| `authorize()` | Grupos propios del socket, o `None` para cerrar con `4404`. | `channel_<id>` si el canal es accesible. | `workspace_<id>` si es miembro. |
+| `has_access()` | Revalidar el acceso al recibir `access.changed`. | `Channel.objects.accessible_by`. | Membresía en el workspace. |
+| `opened()` / `closed()` | Ganchos al aceptar y al desconectarse (solo si se había aceptado). | — | Registra y quita la conexión de presencia. |
+| `heartbeat()` | Gancho de cada `ping`. | — | Renueva la conexión de presencia. |
 
 ## Grupos (`apps/chat/realtime.py`)
 
 | Grupo | Quiénes | Para qué |
 |---|---|---|
 | `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes y canal borrado. |
+| `workspace_<id>` | Sockets del workspace abiertos por sus miembros | Avisos de presencia (`broadcast_presence_changed`). |
 | `user_<id>` | Sockets de un usuario | Revocar el acceso al instante cuando lo quitan de un workspace o se borra el workspace (`broadcast_access_changed` pide a esos sockets que vuelvan a verificar su acceso). |
 
 Si la capa de canales falla (por ejemplo, Redis caído), el error se registra y la API REST sigue funcionando: el cliente puede caer al polling.
+
+## Presencia
+
+Una persona está **en línea** (`online`) si tiene al menos un socket de workspace abierto, en cualquier workspace y en cualquier pestaña; con ninguno está **ausente** (`away`). La lógica vive en `apps/chat/presence.py`; `WorkspaceConsumer` solo la invoca desde sus ganchos.
+
+### Registro de conexiones
+
+- Cada socket de workspace abierto es una fila de `presence_connections` (`PresenceConnection`), identificada por su `channel_name` de Channels. Varias pestañas son varias filas, así que cerrar una no cambia el estado mientras quede otra.
+- El registro va en la base y no en la capa de canales: la capa no permite consultar quién está en un grupo, y la base es la misma para todos los procesos. Por eso funciona igual con `InMemoryChannelLayer` (desarrollo) y con Redis (producción).
+- Si el proceso se cae, `disconnect` no corre y la fila queda. Para que no cuente para siempre, cada `ping` del cliente (cada 25 s) renueva `last_seen_at`, y solo cuentan las filas renovadas en los últimos `TTL` (75 s, tres pings). Las vencidas se borran en la siguiente conexión o `ping` de cualquier persona (es decir, a lo sumo 25 s después de vencer mientras haya alguien conectado), y si su dueño quedó sin conexiones se avisa que está ausente.
+- Si un `ping` llega para una conexión que ya no está (por ejemplo, se borró por vencida), se vuelve a registrar.
+
+### Cambios de estado
+
+- `connect` registra la conexión y, si la persona no tenía otra viva, avisa `online`. `disconnect` borra la conexión y, si no le queda ninguna viva, avisa `away`. Las conexiones intermedias no generan eventos.
+- El aviso se manda al grupo `workspace_<id>` de cada workspace de la persona (`broadcast_presence_changed`), así solo lo reciben quienes comparten un workspace con ella.
+- Si dos pestañas se abren o se cierran al mismo tiempo puede llegar el mismo estado dos veces: el evento es idempotente.
+- Dentro de un proceso, `connect` y `disconnect` corren de a uno (`database_sync_to_async` usa un solo hilo). Con varios procesos ASGI, una pestaña que se cierra en uno y otra que se abre en otro al mismo instante pueden publicar `away` después de `online`; el estado correcto vuelve con el siguiente cambio o con la resincronización del cliente al reconectarse. Hoy el servidor corre en un solo proceso.
+- Quien es quitado de un workspace pierde el socket de ese workspace (`4404`), y el aviso de ausente, si corresponde, llega solo a los workspaces en los que sigue siendo miembro.
+
+### Estado inicial
+
+`GET /api/v1/workspaces/:id/presence` devuelve el estado de cada miembro (ver [api.md](api.md#presencia)). El cliente lo pide cada vez que se abre el socket del workspace, así también se pone al día después de una reconexión.

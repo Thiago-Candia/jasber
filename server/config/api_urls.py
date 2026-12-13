@@ -18,6 +18,7 @@ urlpatterns = [
     path("workspaces/<int:pk>/invite/regenerate", workspaces.regenerate_invite),
     path("workspaces/<int:workspace_id>/memberships", workspaces.membership_list),
     path("workspaces/<int:workspace_id>/memberships/<int:pk>", workspaces.membership_detail),
+    path("workspaces/<int:workspace_id>/presence", workspaces.presence_list),
     path("workspaces/<int:workspace_id>/channels", chat.workspace_channels),
     path("workspaces/<int:workspace_id>/direct_messages/<int:user_id>", chat.direct_messages),
     path("channels/<int:pk>", chat.channel_detail),

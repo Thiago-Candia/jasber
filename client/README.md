@@ -270,7 +270,7 @@ Reglas que sigue el código para que todo se vea igual.
 
 Comportamientos actuales que conviene conocer. Están confirmados en el código y en la API.
 
-- **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. "Escribiendo…", la presencia (en línea / ausente) y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `PresenceDot`, `UnreadBadge`) pero no se muestran: la API todavía no informa esos eventos.
+- **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. La presencia (en línea / ausente) sí llega en vivo para todo el espacio de trabajo, por un socket aparte. "Escribiendo…" y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `UnreadBadge`) pero no se muestran: la API todavía no informa esos eventos.
 - **Reacciones solo locales**: la API no tiene reacciones, así que se guardan en el navegador de cada persona (`localStorage`, vía `reactionService`) y nadie más las ve.
 - **Responder es una cita**: no hay hilos. Al responder, el mensaje se manda con su primera línea como `> Nombre: texto citado` y se muestra como cita.
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
