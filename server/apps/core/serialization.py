@@ -29,6 +29,10 @@ def serialize_workspace(workspace):
     }
 
 
+def serialize_presence(user_id, status):
+    return {"user_id": user_id, "status": status}
+
+
 def serialize_channel(channel):
     return {"id": channel.id, "name": channel.name, "kind": channel.kind, "workspace_id": channel.workspace_id}
 

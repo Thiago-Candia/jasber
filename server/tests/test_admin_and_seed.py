@@ -1,4 +1,5 @@
-from django.core.management import call_command
+import pytest
+from django.core.management import CommandError, call_command
 from django.test import Client
 
 from apps.accounts.models import User
@@ -11,7 +12,8 @@ def test_health(db):
     assert Client().get("/up").status_code == 200
 
 
-def test_seed_es_idempotente(db):
+def test_seed_es_idempotente(db, settings):
+    settings.DEBUG = True
     call_command("seed")
     call_command("seed")
     assert User.objects.count() == 2
@@ -19,6 +21,13 @@ def test_seed_es_idempotente(db):
     assert Message.objects.count() == 2
     admin = User.objects.get(email="admin@example.com")
     assert admin.admin and admin.check_password("password123")
+
+
+def test_seed_no_corre_en_produccion(db, settings):
+    settings.DEBUG = False
+    with pytest.raises(CommandError, match="DJANGO_DEBUG=true"):
+        call_command("seed")
+    assert not User.objects.exists()
 
 
 def test_admin_solo_para_usuarios_admin(db):

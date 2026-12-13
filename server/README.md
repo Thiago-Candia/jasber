@@ -25,13 +25,13 @@ python manage.py runserver 3000
 Se sirve en `http://localhost:3000`, el valor por defecto de `VITE_URL_API` del cliente, así que el frontend
 (`cd client && npm run dev`) funciona sin cambios.
 
-`python manage.py seed` crea `admin@example.com` y `ana@example.com` (contraseña `password123`) dentro del workspace
+`python manage.py seed` crea `admin@example.com` y `ana@example.com` (contraseña `password123`, solo en desarrollo: con `DJANGO_DEBUG=false` el comando se niega a correr) dentro del workspace
 "Equipo Jasber". `admin@example.com` puede entrar a `http://localhost:3000/admin/`.
 
 ## Tests y calidad
 
 ```bash
-pytest                 # 121 tests: los de Rails portados + adjuntos, WebSocket, admin, seeds y regresiones de seguridad
+pytest                 # 143 tests: los de Rails portados + adjuntos, WebSocket, admin, seeds y regresiones de seguridad
 ruff check . && ruff format --check .
 ```
 
@@ -69,12 +69,6 @@ Ver [.env.example](.env.example). En producción son obligatorias `DJANGO_DEBUG=
 
 ## Despliegue en Railway
 
-1. Crear un servicio desde el repositorio con *Root Directory* `server` (usa `Dockerfile` y `railway.json`).
-2. Agregar los plugins PostgreSQL y Redis (inyectan `DATABASE_URL` y `REDIS_URL`).
-3. Montar un volumen en `/data` (avatares, imágenes y adjuntos). `docker-entrypoint.sh` ajusta sus permisos,
-   corre las migraciones y baja al usuario sin privilegios `app`.
-4. Definir `DJANGO_DEBUG=false`, `SECRET_KEY`, `ALLOWED_HOSTS=<dominio>.up.railway.app`,
-   `FRONTEND_URL=https://<frontend>.vercel.app` y `CSRF_TRUSTED_ORIGINS=https://<dominio>.up.railway.app`.
-   `healthcheck.railway.app` ya se agrega solo a `ALLOWED_HOSTS` para el health check de `/up`.
-5. Las migraciones corren al iniciar el contenedor. Para los datos de prueba: `railway run python manage.py seed`.
-6. En Vercel, `VITE_URL_API=https://<dominio>.up.railway.app`.
+Servicio con *Root Directory* `server` (usa `Dockerfile` y `railway.json`), PostgreSQL, Redis y un volumen en
+`/data`. El dominio público de Railway se agrega solo a `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS`. Paso a paso,
+junto con el frontend, en [docs/despliegue-railway.md](../docs/despliegue-railway.md).

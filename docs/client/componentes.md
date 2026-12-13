@@ -25,15 +25,45 @@ Al responder un mensaje que ya era una respuesta, se cita solo lo que escribió 
 
 ### `Message`
 
-Una respuesta se guarda en el cuerpo del mensaje como primera línea `> Nombre: texto citado`, seguida del mensaje nuevo. `Message` separa esa línea para mostrar la cita.
+Una respuesta se guarda en el cuerpo del mensaje como primera línea `> Nombre: texto citado`, seguida del mensaje nuevo. `Message` separa esa línea para mostrar la cita; la cita se muestra como texto plano, sin formato. El resto del cuerpo se muestra formateado (ver [Formato de texto](#formato-de-texto)).
+
+### Formato de texto
+
+El formato viaja dentro de `body` como texto con marcas livianas; la API no lo conoce ni lo valida.
+
+| Formato | Sintaxis |
+|---|---|
+| Negrita | `*texto*` |
+| Cursiva | `_texto_` |
+| Tachado | `~texto~` |
+| Código en línea | `` `texto` `` |
+| Bloque de código | ```` ```texto``` ```` (puede ocupar varias líneas) |
+| Enlace | `http://...` o `https://...`, detectado solo |
+
+- `utils/messageFormat.js` es un módulo puro: `parseMessage(texto)` devuelve una lista de nodos (`text`, `bold`, `italic`, `strike`, `code`, `block`, `link`) y `FormattedText` los convierte en elementos de React. No se genera HTML ni se usa `dangerouslySetInnerHTML`: cualquier `<etiqueta>` queda como texto.
+- Una marca abre solo si va pegada al texto que sigue, no está pegada a una letra o número anterior y no se repite (`**` queda como texto), y cierra si va pegada al texto previo y no a una letra o número posterior. Por eso `2 * 3 * 4` y `nombre_de_variable` no se formatean. Un formato no cruza saltos de línea y las marcas sin cierre quedan como texto.
+- Negrita, cursiva y tachado se pueden anidar (`*hola _mundo_*`) y pueden contener enlaces.
+- El contenido de código (en línea y bloque) no se interpreta: no hay formato ni enlaces adentro, y sus marcas no cierran un formato externo.
+- Solo se crean enlaces `http` y `https` (se valida con `URL`); `javascript:`, `data:` y los demás esquemas quedan como texto. Abren con `target="_blank"` y `rel="noopener noreferrer"`. Se descartan del enlace los signos finales (`. , ; : ! ? ' " * _ ~ ]`) y el `)` que no tiene su `(`.
+- Los saltos de línea se respetan (`white-space: pre-wrap`). El salto pegado a un bloque de código no suma una línea vacía.
+- Seguridad y costo: no se crean enlaces con usuario o contraseña (`https://google.com@evil.com` queda como texto) y un bloque de código vacío (` `````` `) queda como texto. El costo del intérprete es lineal en la práctica: si un marcador no encuentra cierre en una línea, las aperturas posteriores de ese marcador en la misma línea no lo vuelven a buscar; si una URL candidata se rechaza (host inválido o con credenciales), no se vuelve a evaluar ninguna posición dentro de ese tramo; y una URL se lee hasta un máximo de 2048 caracteres. Estas memorias valen por cada texto que se interpreta (el texto de un mensaje, de un tramo entre bloques de código o el interior de un formato). Aun así, un mensaje de más de `MAX_FORMAT_LENGTH` (20 000 caracteres) se muestra como texto plano, sin formato ni enlaces. `FormattedText` memoriza el resultado por texto (`useMemo`).
+- Donde se muestra un texto corto se usa `toPlainText`, que quita las marcas y deja el contenido. `buildSnippet` (`Conversation.jsx`) quita la cita anterior, pasa el cuerpo por `toPlainText` y recién después corta a 80 caracteres. Ese snippet es el que se muestra en "Respondiendo a" y el que se guarda como cita al responder, así que la cita nunca muestra asteriscos ni cortes a mitad de una marca.
+- Copiar un mensaje (`MessageActions`) copia el `body` original, con las marcas: es el texto que la persona escribió y lo que el servidor guarda.
+- `Message` renderiza el cuerpo dentro de un `div` (no un `p`) porque los bloques de código son `pre`.
 
 ### `MessageActions`
 
 Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje: copiar, responder, reaccionar y borrar.
 
+- "Borrar" está en el menú "Más opciones" y solo aparece si `Message` recibe `onDelete`, que pasa únicamente en mensajes propios ya enviados (los pendientes o fallidos no montan la barra y los ajenos no reciben `onDelete`). Al elegirla, `Conversation` abre un `ConfirmDialog`; recién al confirmar se llama a `useMessages.remove`. El diálogo se cierra al confirmar, sin esperar a la API (el resultado se ve en la lista o en el aviso), y también se cierra solo si el mensaje desaparece mientras está abierto (por ejemplo, porque otra sesión lo borró). La comparación del autor usa `sameId`.
+- Al elegir "Borrar", `MessageActions` recién llama a `onDelete` en el `onCloseAutoFocus` del menú, y ahí cancela que Radix devuelva el foco a "Más opciones". Si el diálogo se abriera antes, el menú (modal) le sacaría el foco y quedaría en `body`, detrás del diálogo.
 - `Message` la carga con `lazy`, junto con los componentes de Radix que usa (menú, popover, tooltip), porque la barra recién se ve al pasar el mouse.
 - El selector de emojis se carga con `lazy` dentro de la barra. `WorkspaceScreen` lo precarga en un rato libre para que el primer uso no espere la descarga.
 - Al cerrar un popover, Radix devuelve el foco al botón y el tooltip quedaba abierto. Por eso `skipTooltipOnProgrammaticFocus` no abre el tooltip cuando el foco no es visible; con teclado (foco visible) sí se muestra.
+
+### Borrar un mensaje
+
+`useMessages.remove(message)` quita el mensaje de la lista antes de llamar a `DELETE /messages/:id` (`messageService.remove`, el mismo endpoint para canales y directos). Si la API falla, lo vuelve a insertar en orden cronológico (`created_at` y, si empatan, `id`; no por índice, porque la lista pudo cambiar mientras tanto) y muestra un aviso (`toast.error`). Si responde 404 (otra sesión ya lo borró) no lo restaura. Si el mensaje ya no está en la lista cuando se llama a `remove`, no hace nada. Los ids borrados se recuerdan durante la conversación: el historial que se vuelve a pedir al reconectar el WebSocket los descarta, para que una respuesta pedida antes del borrado no lo haga reaparecer. El evento `message.deleted` del WebSocket también quita el mensaje y es idempotente: si ya no está en la lista, no hace nada, así que no choca con el borrado optimista ni con el de otras sesiones. Los adjuntos se borran junto con el mensaje en la API. Tras recargar, el mensaje no vuelve porque lo borró el servidor.
 
 ### `MessageComposer`
 
@@ -45,6 +75,8 @@ Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje:
 - Cada archivo rechazado muestra su motivo en una lista con `role="alert"`. El mismo archivo (mismo nombre, tamaño y fecha) no se agrega dos veces.
 - El input se vacía después de cada elección, para poder volver a elegir un archivo que se quitó.
 - Se puede enviar un mensaje solo con adjuntos, sin texto.
+- Sobre el campo hay un grupo de formato (`role="group"` con nombre "Formato de texto"; no es un `toolbar` para no tener que implementar tabindex rotativo, así que cada botón es una parada de Tab) con botones accesibles: negrita, cursiva, tachado, código en línea y bloque de código. Cada uno envuelve el texto seleccionado con sus marcas (`applyFormat`); sin selección inserta las marcas y deja el cursor en el medio. Los botones no toman el foco con el mouse o el toque (`mousedown` con `preventDefault`), así el campo no lo pierde ni el teclado del celular se cierra. El formato se inserta con `document.execCommand("insertText")` para que Ctrl+Z lo deshaga; si el navegador no lo soporta (o devuelve `false`, como jsdom) se actualiza el estado directamente y el deshacer nativo se pierde. Después de aplicar el formato el campo queda enfocado con el texto seleccionado.
+- Atajos: Ctrl/Cmd+B (negrita) y Ctrl/Cmd+I (cursiva), anunciados con `aria-keyshortcuts`. No actúan con Shift, Alt ni mientras se compone con un IME. Los botones miden `--touch-target` y solo se reducen a 32 px con `@media (hover: hover)`. Los botones se deshabilitan junto con el compositor.
 
 ### `MessageAttachments`
 
@@ -78,9 +110,38 @@ Muestra "Fulano está escribiendo…". Solo existe la parte visual: el servidor 
 
 Incluye los esqueletos de carga, que mantienen la forma del contenido mientras llega, con un brillo suave.
 
+## Contraseñas
+
+### `PasswordStrength`
+
+Indicador de seguridad que se muestra debajo del campo de contraseña en `RegisterScreen` y `RewritePasswordScreen`. Recibe `password` y un `id`, que la pantalla (con `useId`) también pasa al `TextField` como `describedBy` para que el lector de pantalla lea la descripción al enfocar el campo.
+
+La lógica pura está en `utils/passwordStrength.js` (`evaluatePassword` devuelve `requirements`, `meetsMinimums` y `level`).
+
+**Mínimos de la API** (obligatorios; son los únicos que reflejan reglas reales del servidor, `apps/accounts/models.py`):
+
+- Al menos 8 caracteres (`PASSWORD_MIN_LENGTH`, se cuenta por caracteres, no por unidades UTF-16: un emoji cuenta como uno).
+- Como máximo 72 bytes (`PASSWORD_MAX_BYTES`), medidos en UTF-8 con `TextEncoder`: un carácter como "ñ" ocupa 2 bytes, así que 37 caracteres ya superan el límite.
+
+El servidor no usa los `AUTH_PASSWORD_VALIDATORS` de Django (similitud con el usuario, contraseña común, solo numérica), por eso el cliente no los exige.
+
+**Recomendaciones** (no bloquean el envío): mayúsculas y minúsculas, al menos un número, al menos un símbolo (cualquier carácter que no sea letra, número ni espacio) y 12 caracteres o más.
+
+**Nivel**:
+
+- Débil: no cumple los mínimos, o cumple como mucho una recomendación.
+- Media: cumple los mínimos y dos o tres recomendaciones.
+- Fuerte: cumple los mínimos y las cuatro recomendaciones.
+
+Sin texto escrito no hay nivel.
+
+**Accesibilidad**: el nivel está en un `role="status"` (región `aria-live="polite"`), que solo contiene el nivel para que no se vuelva a anunciar toda la lista en cada tecla. El nivel se escribe con texto ("Seguridad: Media") y la barra es decorativa (`aria-hidden`). Cada requisito lleva "✓" o "✗" (ocultos al lector de pantalla) más un texto "cumplido" o "pendiente" visible solo para lectores, y los obligatorios dicen "(obligatorio)". El color nunca es la única señal.
+
+**Envío**: `validateNewPassword` (`utils/validation.js`) aplica los mismos mínimos. Si no se cumplen, la pantalla muestra el error en el campo y no llama a la API.
+
 ## Presencia y no leídos
 
-- `PresenceDot`: punto de presencia. Si `status` no es un valor conocido no dibuja nada, así puede quedar puesto en la interfaz hasta que la API informe quién está conectado.
+- `PresenceDot`: punto de presencia (`online`, `away` u `offline`). Si `status` no es un valor conocido no dibuja nada: así no se muestra nada mientras todavía no llegó el estado inicial. Se usa en la lista de mensajes directos de `WorkspaceSidebar` y, con la prop `presence` de `Conversation`, al lado del título del directo (fuera del `h1`, para no cambiar el nombre accesible del encabezado).
 - `UnreadBadge`: contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene. La API todavía no informa no leídos: queda listo para cuando exista.
 
 ## Administración del espacio de trabajo

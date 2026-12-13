@@ -51,7 +51,8 @@ const LoadedMessageList = ({
   onToggleReaction,
   onReply,
   onRetrySend,
-  onDiscard
+  onDiscard,
+  onDelete
 }) => {
   const virtuosoRef = useRef(null);
   const atBottomRef = useRef(true);
@@ -106,6 +107,7 @@ const LoadedMessageList = ({
         onReply={onReply}
         onRetrySend={onRetrySend}
         onDiscard={onDiscard}
+        onDelete={onDelete}
       />
     );
   };

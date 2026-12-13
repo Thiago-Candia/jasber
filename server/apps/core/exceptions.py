@@ -12,6 +12,7 @@ NOT_FOUND = "Recurso no encontrado"
 FORBIDDEN = "No tenés permisos para realizar esta acción"
 UNAUTHORIZED = "No autorizado"
 CONFLICT = "El registro ya existe"
+THROTTLED = "Demasiados intentos. Probá de nuevo más tarde."
 
 
 def errors_response(messages, status_code):
@@ -37,6 +38,11 @@ def api_exception_handler(exc, context):
         return errors_response([FORBIDDEN], status.HTTP_403_FORBIDDEN)
     if isinstance(exc, ValidationFailed):
         return errors_response(exc.errors, status.HTTP_422_UNPROCESSABLE_ENTITY)
+    if isinstance(exc, exceptions.Throttled):
+        response = errors_response([THROTTLED], status.HTTP_429_TOO_MANY_REQUESTS)
+        if exc.wait is not None:
+            response["Retry-After"] = str(int(exc.wait) + 1)
+        return response
     if isinstance(exc, IntegrityError):
         return errors_response([CONFLICT], status.HTTP_422_UNPROCESSABLE_ENTITY)
 

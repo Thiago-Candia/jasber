@@ -15,6 +15,10 @@ def user_group_name(user_id):
     return f"user_{user_id}"
 
 
+def workspace_group_name(workspace_id):
+    return f"workspace_{workspace_id}"
+
+
 def _send(group, event):
     layer = get_channel_layer()
     if layer is None:
@@ -45,5 +49,16 @@ def broadcast_access_changed(user_ids):
     def send_all():
         for user_id in user_ids:
             _send(user_group_name(user_id), {"type": "access.changed"})
+
+    transaction.on_commit(send_all)
+
+
+def broadcast_presence_changed(user_id, status, workspace_ids):
+    event = {"type": "presence.changed", "user_id": user_id, "status": status}
+    workspace_ids = list(workspace_ids)
+
+    def send_all():
+        for workspace_id in workspace_ids:
+            _send(workspace_group_name(workspace_id), event)
 
     transaction.on_commit(send_all)

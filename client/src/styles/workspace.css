@@ -226,6 +226,12 @@
   gap: 0.25rem;
 }
 
+.conversation__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .conversation__title {
   font-size: 1.2rem;
   overflow-wrap: anywhere;
@@ -611,4 +617,44 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.4rem;
+}
+
+.composer__toolbar {
+  display: flex;
+  gap: 0.15rem;
+  margin-bottom: 0.35rem;
+}
+
+.composer__format {
+  font-size: 0.9rem;
+  color: var(--color-ink-soft);
+}
+
+@media (hover: hover) {
+  .composer__format {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+.message__body a {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+.message__code {
+  padding: 0.1rem 0.3rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: 0.9em;
+}
+
+.message__code-block {
+  margin: 0.25rem 0;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: 0.9em;
+  white-space: pre;
 }

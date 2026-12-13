@@ -4,12 +4,13 @@ from datetime import timedelta
 from django.db import transaction
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from apps.accounts.emails import send_password_reset_email
 from apps.accounts.models import User
+from apps.accounts.throttles import LoginEmailThrottle, LoginIPThrottle, PasswordResetThrottle, RegisterThrottle
 from apps.core.exceptions import errors_response
 from apps.core.images import ensure_image
 from apps.core.serialization import serialize_user
@@ -31,6 +32,7 @@ def _auth_payload(user):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([RegisterThrottle])
 def register(request):
     name = text_param(request, "name", "Nombre")
     if name is None:
@@ -45,6 +47,7 @@ def register(request):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([LoginIPThrottle, LoginEmailThrottle])
 def login(request):
     email = param(request, "email")
     user = User.objects.filter(email=email.lower()).first() if isinstance(email, str) and email else None
@@ -84,6 +87,7 @@ def profile(request):
 @api_view(["POST"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([PasswordResetThrottle])
 def password_reset_create(request):
     email = _email_param(request)
     user = User.objects.filter(email=email).first() if email else None
@@ -99,6 +103,7 @@ def password_reset_create(request):
 @api_view(["PATCH"])
 @authentication_classes([])
 @permission_classes([AllowAny])
+@throttle_classes([PasswordResetThrottle])
 def password_reset_update(request, token):
     user = User.objects.filter(reset_password_token=token).first()
     expired = (

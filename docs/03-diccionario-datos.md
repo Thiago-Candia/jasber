@@ -13,6 +13,7 @@
 - [`channel_memberships`](#channel_memberships) — M6 Canales / M8 DM
 - [`messages`](#messages) — M7 Mensajes
 - [`attachments`](#attachments) — M7 Mensajes
+- [`presence_connections`](#presence_connections) — M9 Tiempo real
 
 ## users
 
@@ -214,3 +215,28 @@ Archivos adjuntos de un mensaje. Se guardan en `PRIVATE_MEDIA_ROOT` y solo se de
 |---|---|---|
 | `message_id` | `messages.id` | `on_delete=CASCADE` en el ORM (`apps/chat/models.py:162`) |
 
+## presence_connections
+
+**Módulo:** M9 Tiempo real · **Modelo:** `server/apps/chat/models.py:177` (clase `PresenceConnection`)
+
+Sockets de workspace abiertos, para saber quién está en línea. Datos efímeros: cada fila vive lo que dura la conexión. **Tabla nueva respecto del backend Rails.**
+
+| Columna | Tipo PostgreSQL | Nulo | Default (BD) | Clave | Descripción | Regla de negocio / evidencia |
+|---|---|---|---|---|---|---|
+| `id` | bigint | NO | identity | PK | Identificador de la conexión. | — |
+| `user_id` | bigint | NO | — | FK → `users.id` · IDX | Persona conectada. | `ForeignKey` (`chat/models.py:178`). En línea si tiene al menos una fila vigente (`chat/presence.py`). |
+| `channel_name` | varchar(255) | NO | — | UK | Nombre del socket en Django Channels. | `unique=True` (`chat/models.py:179`). Se crea al abrir el socket del workspace y se borra al cerrarlo (`chat/consumers.py`, `WorkspaceConsumer`). |
+| `last_seen_at` | timestamp with time zone | NO | — | IDX | Última señal del socket (apertura o `ping`). | `db_index=True` (`chat/models.py:180`). Solo cuentan las filas renovadas en los últimos 75 s (`TTL` en `chat/presence.py:10`); las vencidas se borran al conectarse cualquier socket o con cada `ping` (`chat/presence.py:45-49`). |
+| `created_at` | timestamp with time zone | NO | — | — | Fecha de apertura de la conexión. | `auto_now_add`: lo completa Django; la BD no tiene `DEFAULT` (H18). |
+
+**Índices y restricciones**
+
+- Índice sobre (`last_seen_at`) (`db_index=True`).
+- Índice sobre (`user_id`) (automático por la FK).
+- UNIQUE sobre (`channel_name`).
+
+**Claves foráneas** (la BD no define `ON DELETE`; la cascada la ejecuta el ORM)
+
+| FK | Referencia | Borrado en cascada |
+|---|---|---|
+| `user_id` | `users.id` | `on_delete=CASCADE` en el ORM (`apps/chat/models.py:178`) |

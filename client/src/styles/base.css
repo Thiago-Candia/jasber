@@ -618,3 +618,65 @@ label,
     padding: 0.75rem 1rem 1.25rem;
   }
 }
+
+.password-strength {
+  display: grid;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.password-strength__name--weak {
+  color: var(--color-danger);
+}
+
+.password-strength__name--medium {
+  color: var(--color-accent);
+}
+
+.password-strength__name--strong {
+  color: var(--color-success);
+}
+
+.password-strength__bar {
+  height: 0.4rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+
+.password-strength__fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  transition: width 0.2s ease;
+}
+
+.password-strength__fill--weak {
+  width: 33%;
+  background: var(--color-danger);
+}
+
+.password-strength__fill--medium {
+  width: 66%;
+  background: var(--color-accent);
+}
+
+.password-strength__fill--strong {
+  width: 100%;
+  background: var(--color-success);
+}
+
+.password-strength__list {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.password-strength__item {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.password-strength__item--met {
+  color: var(--color-success);
+}
