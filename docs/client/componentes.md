@@ -84,6 +84,35 @@ Muestra "Fulano está escribiendo…". Solo existe la parte visual: el servidor 
 
 Incluye los esqueletos de carga, que mantienen la forma del contenido mientras llega, con un brillo suave.
 
+## Contraseñas
+
+### `PasswordStrength`
+
+Indicador de seguridad que se muestra debajo del campo de contraseña en `RegisterScreen` y `RewritePasswordScreen`. Recibe `password` y un `id`, que la pantalla (con `useId`) también pasa al `TextField` como `describedBy` para que el lector de pantalla lea la descripción al enfocar el campo.
+
+La lógica pura está en `utils/passwordStrength.js` (`evaluatePassword` devuelve `requirements`, `meetsMinimums` y `level`).
+
+**Mínimos de la API** (obligatorios; son los únicos que reflejan reglas reales del servidor, `apps/accounts/models.py`):
+
+- Al menos 8 caracteres (`PASSWORD_MIN_LENGTH`, se cuenta por caracteres, no por unidades UTF-16: un emoji cuenta como uno).
+- Como máximo 72 bytes (`PASSWORD_MAX_BYTES`), medidos en UTF-8 con `TextEncoder`: un carácter como "ñ" ocupa 2 bytes, así que 37 caracteres ya superan el límite.
+
+El servidor no usa los `AUTH_PASSWORD_VALIDATORS` de Django (similitud con el usuario, contraseña común, solo numérica), por eso el cliente no los exige.
+
+**Recomendaciones** (no bloquean el envío): mayúsculas y minúsculas, al menos un número, al menos un símbolo (cualquier carácter que no sea letra, número ni espacio) y 12 caracteres o más.
+
+**Nivel**:
+
+- Débil: no cumple los mínimos, o cumple como mucho una recomendación.
+- Media: cumple los mínimos y dos o tres recomendaciones.
+- Fuerte: cumple los mínimos y las cuatro recomendaciones.
+
+Sin texto escrito no hay nivel.
+
+**Accesibilidad**: el nivel está en un `role="status"` (región `aria-live="polite"`), que solo contiene el nivel para que no se vuelva a anunciar toda la lista en cada tecla. El nivel se escribe con texto ("Seguridad: Media") y la barra es decorativa (`aria-hidden`). Cada requisito lleva "✓" o "✗" (ocultos al lector de pantalla) más un texto "cumplido" o "pendiente" visible solo para lectores, y los obligatorios dicen "(obligatorio)". El color nunca es la única señal.
+
+**Envío**: `validateNewPassword` (`utils/validation.js`) aplica los mismos mínimos. Si no se cumplen, la pantalla muestra el error en el campo y no llama a la API.
+
 ## Presencia y no leídos
 
 - `PresenceDot`: punto de presencia. Si `status` no es un valor conocido no dibuja nada, así puede quedar puesto en la interfaz hasta que la API informe quién está conectado.
