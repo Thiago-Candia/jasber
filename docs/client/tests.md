@@ -17,6 +17,7 @@ Es lo mínimo que necesitan los componentes de la conversación para renderizar 
 ## Dobles de prueba
 
 - `Conversation.test.jsx` reemplaza el selector de emojis real por un botón: `emoji-mart` es pesado y usa custom elements.
+- `utils/theme.test.js` prueba `applyTheme` sin renderizar: crea su propio `<meta name="theme-color">`, controla el color de cada tema y que no falle si la página no tiene esa etiqueta.
 - `MessageList.test.jsx` reemplaza Virtuoso por una lista simple que expone las props que usa `MessageList`, para poder simular "estoy abajo / arriba" y el scroll. El mock igual exporta `VirtuosoMockContext`, porque `TestProviders` lo importa.
 - Los tests de tiempo real reemplazan el `WebSocket` global por `FakeWebSocket` (`src/test/FakeWebSocket.js`), que guarda cada conexión en `FakeWebSocket.instances` y deja simular al servidor con `open()`, `emit(evento)` y `drop(código)`. `installFakeWebSocket()` lo instala con `vi.stubGlobal` y `vi.unstubAllGlobals()` lo quita.
 - `WorkspaceScreen.test.jsx` monta la app completa (`AppRoutes`) en una ruta del espacio de trabajo y responde cada request según su método y ruta (`"PATCH /channels/10"`), con un 404 para lo que no está previsto. Reemplaza `matchMedia` (que jsdom no trae) y responde que se prefiere movimiento reducido, para que `auto-animate` no intente animar la barra lateral. `WorkspaceMembers.test.jsx` usa la misma preparación para el modal de miembros.
