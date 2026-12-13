@@ -10,7 +10,7 @@
 
 ## Tiempo real
 
-Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST: el socket solo trae los eventos `message.created` y `message.deleted`.
+Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST (y se borran con `DELETE /messages/:id`, ver [componentes.md](componentes.md#borrar-un-mensaje)): el socket solo trae los eventos `message.created` y `message.deleted`.
 
 - **Sin duplicados.** Aplicar un evento es idempotente: si el mensaje ya está en la lista no se agrega de nuevo, y si ya no está no se borra nada.
 - **Eco de un mensaje propio.** Si llega `message.created` de un mensaje que todavía se está enviando desde este navegador (mismo autor, mismo texto y misma cantidad de adjuntos), ocupa el lugar del borrador en vez de agregarse al final. Cuando después responde la API, el borrador ya no existe y no se duplica.
