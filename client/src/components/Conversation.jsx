@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useId, useState } from "react";
+import { messageService } from "../services";
 import { useMessages } from "../hooks/useMessages";
 import { useReactions } from "../hooks/useReactions";
 import { latestTimestamp, readLastSeen, writeLastSeen } from "../utils/lastSeen";
 import { toPlainText } from "../utils/messageFormat";
+import ConfirmDialog from "./ConfirmDialog";
 import MessageComposer from "./MessageComposer";
 import MessageList from "./MessageList";
+import PresenceDot from "./PresenceDot";
 import TypingIndicator from "./TypingIndicator";
 
 const SNIPPET_LENGTH = 80;
@@ -19,6 +22,7 @@ const buildSnippet = (body = "") => {
 const Conversation = ({
   title,
   subtitle,
+  presence = null,
   placeholder,
   loadMessages,
   sendMessage,
@@ -32,9 +36,10 @@ const Conversation = ({
 }) => {
   const titleId = useId();
   const currentUserId = currentUser?.id ?? null;
-  const { status, messages, error, reload, send, retry, discard, connection } = useMessages({
+  const { status, messages, error, reload, send, retry, discard, remove, connection } = useMessages({
     loadMessages,
     sendMessage,
+    removeMessage: messageService.remove,
     currentUser,
     realtimePath,
     onAccessLost
@@ -42,6 +47,8 @@ const Conversation = ({
   const { reactions, toggle } = useReactions(storageKey, currentUserId);
   const [lastSeen] = useState(() => readLastSeen(storageKey));
   const [replyTo, setReplyTo] = useState(null);
+  const [messageToDelete, setMessageToDelete] = useState(null);
+  const deleteTarget = messageToDelete && messages.some((item) => item.id === messageToDelete.id) ? messageToDelete : null;
 
   useEffect(() => {
     if (status === "ready") writeLastSeen(storageKey, latestTimestamp(messages));
@@ -67,9 +74,12 @@ const Conversation = ({
     <section className="conversation" aria-labelledby={titleId}>
       <header className="conversation__header">
         <div className="conversation__heading">
-          <h1 id={titleId} className="conversation__title">
-            {title}
-          </h1>
+          <div className="conversation__title-row">
+            <h1 id={titleId} className="conversation__title">
+              {title}
+            </h1>
+            <PresenceDot status={presence} />
+          </div>
           {subtitle && <p className="conversation__subtitle">{subtitle}</p>}
           <p className="conversation__connection" role="status">
             {connection === "reconnecting" && "Sin conexión en vivo. Reconectando…"}
@@ -90,6 +100,7 @@ const Conversation = ({
         onReply={handleReply}
         onRetrySend={retry}
         onDiscard={discard}
+        onDelete={setMessageToDelete}
       />
       <TypingIndicator names={typingNames} />
       <MessageComposer
@@ -99,6 +110,19 @@ const Conversation = ({
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
       />
+      {deleteTarget && (
+        <ConfirmDialog
+          title="Borrar mensaje"
+          confirmLabel="Borrar mensaje"
+          onConfirm={() => {
+            setMessageToDelete(null);
+            void remove(deleteTarget);
+          }}
+          onClose={() => setMessageToDelete(null)}
+        >
+          <p>Se borra el mensaje, con sus adjuntos, para todas las personas de la conversación. No se puede deshacer.</p>
+        </ConfirmDialog>
+      )}
     </section>
   );
 };

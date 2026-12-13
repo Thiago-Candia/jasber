@@ -1,13 +1,13 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
 import FormError from "../components/FormError";
+import PasswordStrength from "../components/PasswordStrength";
 import TextField from "../components/TextField";
 import { useAuth } from "../context/AuthContext";
 import { useSubmit } from "../hooks/useSubmit";
 import { authService } from "../services";
 import {
-  MIN_PASSWORD_LENGTH,
   collectErrors,
   validateEmail,
   validateNewPassword,
@@ -17,6 +17,7 @@ import {
 
 const RegisterScreen = () => {
   const { login } = useAuth();
+  const strengthId = useId();
   const [form, setForm] = useState({ name: "", email: "", password: "", passwordConfirmation: "" });
   const [fieldErrors, setFieldErrors] = useState({});
   const { submit, pending, error } = useSubmit(authService.register);
@@ -76,12 +77,13 @@ const RegisterScreen = () => {
           type="password"
           name="password"
           autoComplete="new-password"
-          hint={`Mínimo ${MIN_PASSWORD_LENGTH} caracteres.`}
+          describedBy={strengthId}
           value={form.password}
           onChange={handleChange}
           error={fieldErrors.password}
           required
         />
+        <PasswordStrength id={strengthId} password={form.password} />
         <TextField
           label="Repetir contraseña"
           type="password"

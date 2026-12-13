@@ -5,8 +5,9 @@ from urllib.parse import parse_qs
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
+from apps.chat import presence
 from apps.chat.models import Channel
-from apps.chat.realtime import group_name, user_group_name
+from apps.chat.realtime import group_name, user_group_name, workspace_group_name
 from apps.core.tokens import decode, user_from_token
 from apps.workspaces.models import Workspace
 
@@ -25,6 +26,11 @@ def _can_access(user, channel_id):
 
 
 @database_sync_to_async
+def _is_member(user, workspace_id):
+    return Workspace.objects.filter(pk=workspace_id, memberships__user=user).exists()
+
+
+@database_sync_to_async
 def _direct_channel_id(user, workspace_id, other_user_id):
     workspace = Workspace.objects.filter(pk=workspace_id, memberships__user=user).first()
     other_user = workspace and workspace.members.filter(pk=other_user_id).first()
@@ -33,13 +39,25 @@ def _direct_channel_id(user, workspace_id, other_user_id):
     return Channel.direct_between(workspace, user, other_user).id
 
 
-class ChannelConsumer(AsyncJsonWebsocketConsumer):
+class RealtimeConsumer(AsyncJsonWebsocketConsumer):
     groups_joined = ()
     expiry_task = None
-    channel_id = None
+    is_open = False
 
-    async def _resolve_channel_id(self):
-        return int(self.scope["url_route"]["kwargs"]["channel_id"])
+    async def authorize(self):
+        raise NotImplementedError
+
+    async def has_access(self):
+        raise NotImplementedError
+
+    async def opened(self):
+        pass
+
+    async def heartbeat(self):
+        pass
+
+    async def closed(self):
+        pass
 
     async def connect(self):
         query = parse_qs(self.scope.get("query_string", b"").decode())
@@ -49,15 +67,17 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
         if self.user is None:
             await self._reject(CLOSE_UNAUTHORIZED)
             return
-        self.channel_id = await self._resolve_channel_id()
-        if self.channel_id is None or not await _can_access(self.user, self.channel_id):
+        groups = await self.authorize()
+        if groups is None:
             await self._reject(CLOSE_NOT_FOUND)
             return
 
-        self.groups_joined = (group_name(self.channel_id), user_group_name(self.user.id))
+        self.groups_joined = (*groups, user_group_name(self.user.id))
         for group in self.groups_joined:
             await self.channel_layer.group_add(group, self.channel_name)
         await self.accept()
+        self.is_open = True
+        await self.opened()
 
         expires_at = (decode(token) or {}).get("exp")
         if isinstance(expires_at, int):
@@ -72,6 +92,9 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
             self.expiry_task.cancel()
         for group in self.groups_joined:
             await self.channel_layer.group_discard(group, self.channel_name)
+        if self.is_open:
+            self.is_open = False
+            await self.closed()
 
     async def _close_when_token_expires(self, expires_at):
         await asyncio.sleep(max(0, expires_at - time.time()))
@@ -79,7 +102,28 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
 
     async def receive_json(self, content, **kwargs):
         if isinstance(content, dict) and content.get("type") == "ping":
+            await self.heartbeat()
             await self.send_json({"event": "pong"})
+
+    async def access_changed(self, event):
+        if not await self.has_access():
+            await self.close(code=CLOSE_NOT_FOUND)
+
+
+class ChannelConsumer(RealtimeConsumer):
+    channel_id = None
+
+    async def _resolve_channel_id(self):
+        return int(self.scope["url_route"]["kwargs"]["channel_id"])
+
+    async def authorize(self):
+        self.channel_id = await self._resolve_channel_id()
+        if self.channel_id is None or not await self.has_access():
+            return None
+        return (group_name(self.channel_id),)
+
+    async def has_access(self):
+        return await _can_access(self.user, self.channel_id)
 
     async def message_created(self, event):
         await self.send_json({"event": "message.created", "message": event["message"]})
@@ -90,12 +134,33 @@ class ChannelConsumer(AsyncJsonWebsocketConsumer):
     async def channel_deleted(self, event):
         await self.close(code=CLOSE_NOT_FOUND)
 
-    async def access_changed(self, event):
-        if not await _can_access(self.user, self.channel_id):
-            await self.close(code=CLOSE_NOT_FOUND)
-
 
 class DirectMessageConsumer(ChannelConsumer):
     async def _resolve_channel_id(self):
         kwargs = self.scope["url_route"]["kwargs"]
         return await _direct_channel_id(self.user, kwargs["workspace_id"], kwargs["user_id"])
+
+
+class WorkspaceConsumer(RealtimeConsumer):
+    workspace_id = None
+
+    async def authorize(self):
+        self.workspace_id = int(self.scope["url_route"]["kwargs"]["workspace_id"])
+        if not await self.has_access():
+            return None
+        return (workspace_group_name(self.workspace_id),)
+
+    async def has_access(self):
+        return await _is_member(self.user, self.workspace_id)
+
+    async def opened(self):
+        await database_sync_to_async(presence.connect)(self.user.id, self.channel_name)
+
+    async def heartbeat(self):
+        await database_sync_to_async(presence.heartbeat)(self.user.id, self.channel_name)
+
+    async def closed(self):
+        await database_sync_to_async(presence.disconnect)(self.user.id, self.channel_name)
+
+    async def presence_changed(self, event):
+        await self.send_json({"event": "presence.changed", "user_id": event["user_id"], "status": event["status"]})

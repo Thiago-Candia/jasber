@@ -1,7 +1,7 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import * as Tooltip from "@radix-ui/react-tooltip";
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { toast } from "sonner";
 
 const EmojiPicker = lazy(() => import("./EmojiPicker"));
@@ -29,9 +29,14 @@ const Icon = ({ children }) => (
   </svg>
 );
 
-const MessageActions = ({ message, onReact, onReply }) => {
+const MessageActions = ({ message, onReact, onReply, onDelete }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const deletingRef = useRef(false);
+
+  const handleDelete = () => {
+    deletingRef.current = true;
+  };
 
   const handleCopy = async () => {
     try {
@@ -98,10 +103,26 @@ const MessageActions = ({ message, onReact, onReply }) => {
           </DropdownMenu.Trigger>
         </Tip>
         <DropdownMenu.Portal>
-          <DropdownMenu.Content className="menu" align="end" sideOffset={6}>
+          <DropdownMenu.Content
+            className="menu"
+            align="end"
+            sideOffset={6}
+            onCloseAutoFocus={(event) => {
+              if (!deletingRef.current) return;
+
+              deletingRef.current = false;
+              event.preventDefault();
+              onDelete(message);
+            }}
+          >
             <DropdownMenu.Item className="menu__item" onSelect={handleCopy}>
               Copiar texto
             </DropdownMenu.Item>
+            {onDelete && (
+              <DropdownMenu.Item className="menu__item menu__item--danger" onSelect={handleDelete}>
+                Borrar
+              </DropdownMenu.Item>
+            )}
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>

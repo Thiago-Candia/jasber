@@ -232,6 +232,7 @@ export const channelService = {
 | `channelService.sendMessage` | POST | `/channels/:id/messages` |
 | `directMessageService.getMessages` | GET | `/workspaces/:id/direct_messages/:user_id` |
 | `directMessageService.sendMessage` | POST | `/workspaces/:id/direct_messages/:user_id` |
+| `messageService.remove` | DELETE | `/messages/:id` |
 
 La API devuelve solo el `invite_token`. El link completo (`<origen del front>/join/<token>`) lo arma `InviteModal`.
 
@@ -269,13 +270,13 @@ Reglas que sigue el código para que todo se vea igual.
 
 Comportamientos actuales que conviene conocer. Están confirmados en el código y en la API.
 
-- **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. "Escribiendo…", la presencia (en línea / ausente) y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `PresenceDot`, `UnreadBadge`) pero no se muestran: la API todavía no informa esos eventos.
+- **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. La presencia (en línea / ausente) sí llega en vivo para todo el espacio de trabajo, por un socket aparte. "Escribiendo…" y los contadores de no leídos están construidos como componentes (`TypingIndicator`, `UnreadBadge`) pero no se muestran: la API todavía no informa esos eventos.
 - **Reacciones solo locales**: la API no tiene reacciones, así que se guardan en el navegador de cada persona (`localStorage`, vía `reactionService`) y nadie más las ve.
 - **Responder es una cita**: no hay hilos. Al responder, el mensaje se manda con su primera línea como `> Nombre: texto citado` y se muestra como cita.
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
 - **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
 - **Administración solo para el dueño**: quien creó el espacio de trabajo puede editarlo, borrarlo, regenerar el link de invitación y renombrar o borrar canales (la API responde 403 a cualquier otra persona, y la interfaz ni siquiera muestra esas acciones). El tipo de un canal (público o privado) no se puede cambiar después de crearlo: la API no lo permite.
 - **Miembros**: "Ver miembros" (en la barra lateral) lista a cada persona con su email y su rol. El dueño agrega personas por email (tienen que tener cuenta) y las quita; quien no es dueño puede salir del espacio de trabajo. El dueño no puede salir: para dejar de usarlo, lo borra.
-- **Acciones sin interfaz**: la API permite borrar mensajes, pero la interfaz todavía no lo ofrece.
+- **Borrar mensajes**: en "Más opciones" de un mensaje propio ya enviado aparece "Borrar", con confirmación. El mensaje desaparece al instante (con sus adjuntos) y, si la API falla, vuelve a su lugar con un aviso. Los mensajes ajenos y los que todavía se están enviando no ofrecen la acción.
 - **Adjuntos**: se eligen con el clip, pegándolos o arrastrándolos al campo de texto (hasta 10 archivos de 10 MB por mensaje, sin ejecutables; los mismos límites que valida la API). No tienen URL pública: tanto la vista previa de imágenes como la descarga piden el archivo con el token (`attachmentService`). No hay barra de progreso de subida y solo las imágenes PNG, JPEG, GIF, WebP y AVIF muestran vista previa.
 - **Avatar al registrarse**: el registro pide nombre, email y contraseña. La foto se sube después, desde el perfil.

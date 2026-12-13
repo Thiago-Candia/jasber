@@ -55,9 +55,15 @@ El formato viaja dentro de `body` como texto con marcas livianas; la API no lo c
 
 Barra que aparece al pasar el mouse (o al enfocar con teclado) sobre un mensaje: copiar, responder, reaccionar y borrar.
 
+- "Borrar" está en el menú "Más opciones" y solo aparece si `Message` recibe `onDelete`, que pasa únicamente en mensajes propios ya enviados (los pendientes o fallidos no montan la barra y los ajenos no reciben `onDelete`). Al elegirla, `Conversation` abre un `ConfirmDialog`; recién al confirmar se llama a `useMessages.remove`. El diálogo se cierra al confirmar, sin esperar a la API (el resultado se ve en la lista o en el aviso), y también se cierra solo si el mensaje desaparece mientras está abierto (por ejemplo, porque otra sesión lo borró). La comparación del autor usa `sameId`.
+- Al elegir "Borrar", `MessageActions` recién llama a `onDelete` en el `onCloseAutoFocus` del menú, y ahí cancela que Radix devuelva el foco a "Más opciones". Si el diálogo se abriera antes, el menú (modal) le sacaría el foco y quedaría en `body`, detrás del diálogo.
 - `Message` la carga con `lazy`, junto con los componentes de Radix que usa (menú, popover, tooltip), porque la barra recién se ve al pasar el mouse.
 - El selector de emojis se carga con `lazy` dentro de la barra. `WorkspaceScreen` lo precarga en un rato libre para que el primer uso no espere la descarga.
 - Al cerrar un popover, Radix devuelve el foco al botón y el tooltip quedaba abierto. Por eso `skipTooltipOnProgrammaticFocus` no abre el tooltip cuando el foco no es visible; con teclado (foco visible) sí se muestra.
+
+### Borrar un mensaje
+
+`useMessages.remove(message)` quita el mensaje de la lista antes de llamar a `DELETE /messages/:id` (`messageService.remove`, el mismo endpoint para canales y directos). Si la API falla, lo vuelve a insertar en orden cronológico (`created_at` y, si empatan, `id`; no por índice, porque la lista pudo cambiar mientras tanto) y muestra un aviso (`toast.error`). Si responde 404 (otra sesión ya lo borró) no lo restaura. Si el mensaje ya no está en la lista cuando se llama a `remove`, no hace nada. Los ids borrados se recuerdan durante la conversación: el historial que se vuelve a pedir al reconectar el WebSocket los descarta, para que una respuesta pedida antes del borrado no lo haga reaparecer. El evento `message.deleted` del WebSocket también quita el mensaje y es idempotente: si ya no está en la lista, no hace nada, así que no choca con el borrado optimista ni con el de otras sesiones. Los adjuntos se borran junto con el mensaje en la API. Tras recargar, el mensaje no vuelve porque lo borró el servidor.
 
 ### `MessageComposer`
 
@@ -104,9 +110,38 @@ Muestra "Fulano está escribiendo…". Solo existe la parte visual: el servidor 
 
 Incluye los esqueletos de carga, que mantienen la forma del contenido mientras llega, con un brillo suave.
 
+## Contraseñas
+
+### `PasswordStrength`
+
+Indicador de seguridad que se muestra debajo del campo de contraseña en `RegisterScreen` y `RewritePasswordScreen`. Recibe `password` y un `id`, que la pantalla (con `useId`) también pasa al `TextField` como `describedBy` para que el lector de pantalla lea la descripción al enfocar el campo.
+
+La lógica pura está en `utils/passwordStrength.js` (`evaluatePassword` devuelve `requirements`, `meetsMinimums` y `level`).
+
+**Mínimos de la API** (obligatorios; son los únicos que reflejan reglas reales del servidor, `apps/accounts/models.py`):
+
+- Al menos 8 caracteres (`PASSWORD_MIN_LENGTH`, se cuenta por caracteres, no por unidades UTF-16: un emoji cuenta como uno).
+- Como máximo 72 bytes (`PASSWORD_MAX_BYTES`), medidos en UTF-8 con `TextEncoder`: un carácter como "ñ" ocupa 2 bytes, así que 37 caracteres ya superan el límite.
+
+El servidor no usa los `AUTH_PASSWORD_VALIDATORS` de Django (similitud con el usuario, contraseña común, solo numérica), por eso el cliente no los exige.
+
+**Recomendaciones** (no bloquean el envío): mayúsculas y minúsculas, al menos un número, al menos un símbolo (cualquier carácter que no sea letra, número ni espacio) y 12 caracteres o más.
+
+**Nivel**:
+
+- Débil: no cumple los mínimos, o cumple como mucho una recomendación.
+- Media: cumple los mínimos y dos o tres recomendaciones.
+- Fuerte: cumple los mínimos y las cuatro recomendaciones.
+
+Sin texto escrito no hay nivel.
+
+**Accesibilidad**: el nivel está en un `role="status"` (región `aria-live="polite"`), que solo contiene el nivel para que no se vuelva a anunciar toda la lista en cada tecla. El nivel se escribe con texto ("Seguridad: Media") y la barra es decorativa (`aria-hidden`). Cada requisito lleva "✓" o "✗" (ocultos al lector de pantalla) más un texto "cumplido" o "pendiente" visible solo para lectores, y los obligatorios dicen "(obligatorio)". El color nunca es la única señal.
+
+**Envío**: `validateNewPassword` (`utils/validation.js`) aplica los mismos mínimos. Si no se cumplen, la pantalla muestra el error en el campo y no llama a la API.
+
 ## Presencia y no leídos
 
-- `PresenceDot`: punto de presencia. Si `status` no es un valor conocido no dibuja nada, así puede quedar puesto en la interfaz hasta que la API informe quién está conectado.
+- `PresenceDot`: punto de presencia (`online`, `away` u `offline`). Si `status` no es un valor conocido no dibuja nada: así no se muestra nada mientras todavía no llegó el estado inicial. Se usa en la lista de mensajes directos de `WorkspaceSidebar` y, con la prop `presence` de `Conversation`, al lado del título del directo (fuera del `h1`, para no cambiar el nombre accesible del encabezado).
 - `UnreadBadge`: contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene. La API todavía no informa no leídos: queda listo para cuando exista.
 
 ## Administración del espacio de trabajo

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { CLOSE_NOT_FOUND, openRealtime } from "../services/realtime";
 import { localAttachments } from "../utils/attachments";
 import { errorMessage } from "../utils/errors";
@@ -43,25 +44,53 @@ const mergeHistory = (fetched, local) => {
   return [...history, ...local.filter((item) => item.localStatus && !fetchedIds.has(item.id))];
 };
 
-export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePath = null, onAccessLost = null }) => {
+const timeOf = (message) => Date.parse(message.created_at) || 0;
+
+const comesAfter = (item, message) =>
+  Boolean(item.localStatus) ||
+  timeOf(item) > timeOf(message) ||
+  (timeOf(item) === timeOf(message) && Number(item.id) > Number(message.id));
+
+const insertInOrder = (list, message) => {
+  const position = list.findIndex((item) => comesAfter(item, message));
+
+  return position === -1 ? [...list, message] : [...list.slice(0, position), message, ...list.slice(position)];
+};
+
+export const useMessages = ({
+  loadMessages,
+  sendMessage,
+  removeMessage,
+  currentUser,
+  realtimePath = null,
+  onAccessLost = null
+}) => {
   const { status, data, error, reload, setData } = useResource(loadMessages);
   const [connection, setConnection] = useState(realtimePath ? "connecting" : "idle");
   const loadRef = useRef(loadMessages);
   const sendRef = useRef(sendMessage);
+  const removeRef = useRef(removeMessage);
   const userRef = useRef(currentUser);
   const statusRef = useRef(status);
   const accessLostRef = useRef(onAccessLost);
   const pendingEventsRef = useRef([]);
+  const deletedIdsRef = useRef(new Set());
 
   useEffect(() => {
     loadRef.current = loadMessages;
     sendRef.current = sendMessage;
+    removeRef.current = removeMessage;
     userRef.current = currentUser;
     statusRef.current = status;
     accessLostRef.current = onAccessLost;
   });
 
   const messages = Array.isArray(data) ? data : [];
+  const messagesRef = useRef(messages);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  });
 
   useEffect(() => {
     if (status !== "ready" || pendingEventsRef.current.length === 0) return;
@@ -81,7 +110,11 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePa
       try {
         const fetched = await loadRef.current();
 
-        if (active && Array.isArray(fetched)) setData((previous) => mergeHistory(fetched, previous ?? []));
+        if (!active || !Array.isArray(fetched)) return;
+
+        const visible = fetched.filter((item) => !deletedIdsRef.current.has(item.id));
+
+        setData((previous) => mergeHistory(visible, previous ?? []));
       } catch {}
     };
 
@@ -176,5 +209,29 @@ export const useMessages = ({ loadMessages, sendMessage, currentUser, realtimePa
     [setData]
   );
 
-  return { status, messages, error, reload, send, retry, discard, connection };
+  const remove = useCallback(
+    async (message) => {
+      if (!messagesRef.current.some((item) => item.id === message.id)) return;
+
+      deletedIdsRef.current.add(message.id);
+      setData((previous) => (previous ?? []).filter((item) => item.id !== message.id));
+
+      try {
+        await removeRef.current(message.id);
+      } catch (caught) {
+        if (caught?.status === 404) return;
+
+        deletedIdsRef.current.delete(message.id);
+        setData((previous) => {
+          const list = previous ?? [];
+
+          return list.some((item) => item.id === message.id) ? list : insertInOrder(list, message);
+        });
+        toast.error(`No se pudo borrar el mensaje. ${errorMessage(caught)}`);
+      }
+    },
+    [setData]
+  );
+
+  return { status, messages, error, reload, send, retry, discard, remove, connection };
 };

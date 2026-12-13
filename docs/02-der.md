@@ -25,6 +25,7 @@ erDiagram
     channels ||--o{ messages : "contiene"
     users ||--o{ messages : "envía"
     messages ||--o{ attachments : "tiene adjuntos"
+    users ||--o{ presence_connections : "está conectado por"
 
     users {
         bigint id PK
@@ -67,6 +68,11 @@ erDiagram
         attr content_type
         attr byte_size
     }
+    presence_connections {
+        bigint id PK
+        attr channel_name
+        attr last_seen_at
+    }
 ```
 
 ### Lectura en lenguaje natural
@@ -77,6 +83,7 @@ erDiagram
 - Un **usuario** participa en 0..N canales y un **canal** tiene 0..N participantes: N:M resuelta por **channel_memberships**. El acceso a canales `private` y `direct` depende de esta tabla; los `public` se abren a todo miembro del workspace.
 - Un **canal** contiene 0..N **mensajes** y cada mensaje lo escribe exactamente un **usuario**.
 - Un **mensaje** puede tener 0..N **adjuntos** (`attachments`).
+- Un **usuario** tiene 0..N **conexiones de presencia** (`presence_connections`), una por socket de workspace abierto. Con al menos una vigente está en línea.
 - El avatar del usuario y la imagen del workspace ya no son relaciones: son columnas (`users.avatar`, `workspaces.image`) con la ruta del archivo.
 
 ## 2. Cardinalidades, con evidencia
@@ -92,6 +99,7 @@ erDiagram
 | R5 | `channels → messages` | (1,1) ── (0,N) | Un mensaje pertenece a exactamente un canal; un canal tiene 0..N mensajes. | `messages.channel_id` NN, FK; `apps/chat/models.py:124` |
 | R6 | `users → messages` | (1,1) ── (0,N) | Un mensaje tiene exactamente un autor; un usuario escribe 0..N mensajes. | `messages.user_id` NN, FK; `apps/chat/models.py:125` |
 | R7 | `messages → attachments` | (1,1) ── (0,N) | Un adjunto pertenece a exactamente un mensaje; un mensaje tiene 0..N adjuntos (máx. 10 por la vista). **Relación nueva respecto de Rails.** | `attachments.message_id` NN, FK; `apps/chat/models.py:162`; `chat/views.py:27-30` |
+| R8 | `users → presence_connections` | (1,1) ── (0,N) | Una conexión pertenece a exactamente un usuario; un usuario tiene 0..N conexiones abiertas (una por pestaña). **Relación nueva respecto de Rails.** | `presence_connections.user_id` NN, FK; `apps/chat/models.py:178` |
 
 El mínimo 0 del lado hijo es el que garantiza la BD; las reglas de aplicación que lo elevan están indicadas en la lectura. Todas las FK usan `on_delete=CASCADE` **a nivel ORM**: en PostgreSQL Django crea las FK sin `ON DELETE` y como `DEFERRABLE INITIALLY DEFERRED`; el borrado en cascada lo ejecuta el ORM (H9).
 
@@ -110,6 +118,7 @@ erDiagram
     channels ||--o{ messages : "contiene"
     users ||--o{ messages : "envía"
     messages ||--o{ attachments : "tiene adjuntos"
+    users ||--o{ presence_connections : "está conectado por"
 
     users {
         bigint id PK
@@ -173,6 +182,13 @@ erDiagram
         bigint byte_size "NN"
         timestamptz created_at "NN"
     }
+    presence_connections {
+        bigint id PK
+        bigint user_id FK "NN"
+        varchar(255) channel_name UK "NN"
+        timestamptz last_seen_at "NN"
+        timestamptz created_at "NN"
+    }
 ```
 
 Índices, claves únicas y restricciones (no representables en Mermaid):
@@ -192,8 +208,11 @@ erDiagram
 - `memberships`: IDX (workspace_id)
 - `memberships`: UK (user_id, workspace_id)
 - `workspaces`: IDX (owner_id)
+- `presence_connections`: IDX (user_id)
+- `presence_connections`: IDX (last_seen_at)
+- `presence_connections`: UK (channel_name)
 
-**Qué cambió respecto del DER de Rails:** se eliminan las 3 tablas de Active Storage (avatar e imagen pasan a columnas `varchar(100)`); aparece `attachments`; `users` suma `last_login` (heredado); `users` y `channels` ganan índices únicos insensibles a mayúsculas; `reset_password_token` gana índice; los defaults de `admin`, `role` y `kind` pasan a la BD (`db_default`); los `datetime` pasan de `timestamp` a `timestamptz`; `string` pasa de `varchar` sin límite a `varchar(255)`/`varchar(20)`.
+**Qué cambió respecto del DER de Rails:** se eliminan las 3 tablas de Active Storage (avatar e imagen pasan a columnas `varchar(100)`); aparecen `attachments` y `presence_connections`; `users` suma `last_login` (heredado); `users` y `channels` ganan índices únicos insensibles a mayúsculas; `reset_password_token` gana índice; los defaults de `admin`, `role` y `kind` pasan a la BD (`db_default`); los `datetime` pasan de `timestamp` a `timestamptz`; `string` pasa de `varchar` sin límite a `varchar(255)`/`varchar(20)`.
 
 ## 4. Vista to-be (PROPUESTA — nada de esto está implementado)
 

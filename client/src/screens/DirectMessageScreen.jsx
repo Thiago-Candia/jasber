@@ -6,7 +6,7 @@ import { sameId } from "../utils/format";
 
 const DirectMessageScreen = () => {
   const { user_id: userId } = useParams();
-  const { workspace, user, onAccessLost } = useOutletContext();
+  const { workspace, user, presence = {}, onAccessLost } = useOutletContext();
   const member = workspace.members?.find((item) => sameId(item.id, userId));
 
   if (!member) {
@@ -26,6 +26,7 @@ const DirectMessageScreen = () => {
       storageKey={`dm-${workspace.id}-${member.id}`}
       title={isSelf ? `${member.name} (vos)` : member.name}
       subtitle={isSelf ? "Tu espacio personal: notas y borradores" : member.email}
+      presence={presence[member.id]}
       placeholder={`Escribe un mensaje a ${member.name}`}
       loadMessages={() => directMessageService.getMessages(workspace.id, member.id)}
       sendMessage={(body, files) => directMessageService.sendMessage(workspace.id, member.id, body, files)}
