@@ -6,6 +6,9 @@ import { TestProviders } from "../test/TestProviders";
 import { TOKEN_KEY } from "../services";
 import { ServerError } from "../utils/errors";
 import Conversation from "./Conversation";
+import { toast } from "sonner";
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 vi.mock("./EmojiPicker", () => ({
   default: ({ onSelect }) => (
@@ -189,6 +192,26 @@ describe("Conversation", () => {
       expect(screen.queryByText(/respondiendo a/i)).not.toBeInTheDocument();
       expect(await screen.findByText("Ana Pérez: Hola equipo", { selector: "blockquote" })).toBeInTheDocument();
       expect(screen.getByText("Gracias")).toBeInTheDocument();
+    });
+
+    it("la vista previa y la cita usan el texto sin marcas de formato", async () => {
+      const sendMessage = vi.fn((body) => Promise.resolve(message(5, body, bruno)));
+      renderConversation({ loadMessages: () => Promise.resolve([message(1, "*hola* _mundo_")]), sendMessage });
+      const user = userEvent.setup();
+      await screen.findByText("hola");
+
+      await user.click((await screen.findAllByRole("button", { name: "Responder" }))[0]);
+
+      const preview = screen.getByText(/respondiendo a/i);
+
+      expect(preview).toHaveTextContent("hola mundo");
+      expect(preview).not.toHaveTextContent("*");
+      expect(preview).not.toHaveTextContent("_");
+
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Gracias");
+      await user.keyboard("{Enter}");
+
+      expect(sendMessage).toHaveBeenCalledWith("> Ana Pérez: hola mundo\nGracias");
     });
 
     it("se puede cancelar con Escape", async () => {
@@ -388,6 +411,259 @@ describe("Conversation", () => {
       await user.keyboard("{Enter}");
 
       expect(sendMessage).toHaveBeenCalledWith("> Ana Pérez: plan.pdf\nLo reviso");
+    });
+  });
+
+  describe("borrar mensajes", () => {
+    const mine = message(2, "Me equivoqué", bruno);
+    const history = () => Promise.resolve([message(1, "Hola equipo"), mine, message(3, "Chau", ana)]);
+    const fetchStub = (impl) => vi.spyOn(globalThis, "fetch").mockImplementation(impl);
+    const deleted = () => Promise.resolve(new Response(null, { status: 204 }));
+
+    const openDeleteDialog = async (user) => {
+      await screen.findByText("Me equivoqué");
+      await waitFor(() => expect(screen.getAllByRole("toolbar", { name: "Acciones del mensaje" })).toHaveLength(3));
+      const toolbars = screen.getAllByRole("toolbar", { name: "Acciones del mensaje" });
+
+      await user.click(within(toolbars[1]).getByRole("button", { name: "Más opciones" }));
+      await user.click(await screen.findByRole("menuitem", { name: "Borrar" }));
+
+      return screen.findByRole("dialog", { name: "Borrar mensaje" });
+    };
+
+    beforeEach(() => {
+      localStorage.setItem(TOKEN_KEY, "token-123");
+      toast.error.mockClear();
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      localStorage.clear();
+    });
+
+    it("ofrece borrar solo en los mensajes propios", async () => {
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+      await screen.findByText("Me equivoqué");
+      await waitFor(() => expect(screen.getAllByRole("toolbar", { name: "Acciones del mensaje" })).toHaveLength(3));
+      const toolbars = screen.getAllByRole("toolbar", { name: "Acciones del mensaje" });
+
+      await user.click(within(toolbars[0]).getByRole("button", { name: "Más opciones" }));
+      expect(await screen.findByRole("menuitem", { name: "Copiar texto" })).toBeInTheDocument();
+      expect(screen.queryByRole("menuitem", { name: "Borrar" })).not.toBeInTheDocument();
+      await user.keyboard("{Escape}");
+
+      await user.click(within(toolbars[1]).getByRole("button", { name: "Más opciones" }));
+      expect(await screen.findByRole("menuitem", { name: "Borrar" })).toBeInTheDocument();
+    });
+
+    it("no ofrece borrar un mensaje que todavía se está enviando", async () => {
+      renderConversation({
+        loadMessages: () => Promise.resolve([]),
+        sendMessage: () => new Promise(() => {})
+      });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+
+      await user.type(screen.getByRole("textbox", { name: /mensaje/i }), "Ya voy");
+      await user.keyboard("{Enter}");
+
+      await screen.findByText("Enviando…");
+      expect(screen.queryByRole("toolbar", { name: "Acciones del mensaje" })).not.toBeInTheDocument();
+    });
+
+    it("pide confirmación y, al cancelar, no borra nada", async () => {
+      const fetchSpy = fetchStub(deleted);
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+
+      const dialog = await openDeleteDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Cancelar" }));
+
+      expect(screen.queryByRole("dialog", { name: "Borrar mensaje" })).not.toBeInTheDocument();
+      expect(screen.getByText("Me equivoqué")).toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it("al confirmar quita el mensaje y llama a DELETE /messages/:id", async () => {
+      const fetchSpy = fetchStub(deleted);
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+
+      const dialog = await openDeleteDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+
+      await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+      expect(screen.queryByRole("dialog", { name: "Borrar mensaje" })).not.toBeInTheDocument();
+      expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+      expect(screen.getByText("Chau")).toBeInTheDocument();
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy.mock.calls[0][0]).toMatch(/\/api\/v1\/messages\/2$/);
+      expect(fetchSpy.mock.calls[0][1].method).toBe("DELETE");
+    });
+
+    it("lo quita antes de que responda la API", async () => {
+      const pending = deferred();
+      fetchStub(() => pending.promise);
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+
+      const dialog = await openDeleteDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+
+      await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+
+      await act(async () => pending.resolve(new Response(null, { status: 204 })));
+
+      expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument();
+    });
+
+    it("si la API falla, restaura el mensaje en su lugar y avisa", async () => {
+      fetchStub(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ errors: ["Falló"] }), {
+            status: 500,
+            headers: { "content-type": "application/json" }
+          })
+        )
+      );
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+
+      const dialog = await openDeleteDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+
+      expect(await screen.findByText("Me equivoqué")).toBeInTheDocument();
+      const bodies = screen.getAllByText(/Hola equipo|Me equivoqué|Chau/).map((node) => node.textContent);
+      expect(bodies).toEqual(["Hola equipo", "Me equivoqué", "Chau"]);
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("No se pudo borrar el mensaje"));
+    });
+
+    it("si la API responde 404 lo da por borrado: no lo restaura ni avisa", async () => {
+      const fetchSpy = fetchStub(() =>
+        Promise.resolve(
+          new Response(JSON.stringify({ errors: ["No encontrado"] }), {
+            status: 404,
+            headers: { "content-type": "application/json" }
+          })
+        )
+      );
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+
+      const dialog = await openDeleteDialog(user);
+      await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+      await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+      expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+      expect(screen.getByText("Chau")).toBeInTheDocument();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    describe("en vivo", () => {
+      beforeEach(() => installFakeWebSocket());
+
+      afterEach(() => vi.unstubAllGlobals());
+
+      it("el evento message.deleted de la propia sesión no rompe el borrado optimista", async () => {
+        const pending = deferred();
+        fetchStub(() => pending.promise);
+        renderConversation({ loadMessages: history, sendMessage: vi.fn(), realtimePath: "/ws/channels/1/" });
+        const user = userEvent.setup();
+
+        const dialog = await openDeleteDialog(user);
+        await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+        await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+
+        act(() => FakeWebSocket.last.emit({ event: "message.deleted", message_id: 2 }));
+        await act(async () => pending.resolve(new Response(null, { status: 204 })));
+
+        expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument();
+        expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+        expect(screen.getByText("Chau")).toBeInTheDocument();
+      });
+
+      it("si la API falla tras borrarse otro mensaje anterior, restaura el propio en orden cronológico", async () => {
+        const pending = deferred();
+        fetchStub(() => pending.promise);
+        const dated = (id, body, createdAt, sender) => ({ ...message(id, body, sender), created_at: createdAt });
+        renderConversation({
+          loadMessages: () =>
+            Promise.resolve([
+              dated(1, "Hola equipo", "2026-10-14T10:00:00Z", ana),
+              dated(2, "Me equivoqué", "2026-10-14T11:00:00Z", bruno),
+              dated(3, "Chau", "2026-10-14T12:00:00Z", ana)
+            ]),
+          sendMessage: vi.fn(),
+          realtimePath: "/ws/channels/1/"
+        });
+        const user = userEvent.setup();
+
+        const dialog = await openDeleteDialog(user);
+        await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+        await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+
+        act(() => FakeWebSocket.last.emit({ event: "message.deleted", message_id: 1 }));
+        await waitFor(() => expect(screen.queryByText("Hola equipo")).not.toBeInTheDocument());
+
+        await act(async () =>
+          pending.resolve(
+            new Response(JSON.stringify({ errors: ["Falló"] }), {
+              status: 500,
+              headers: { "content-type": "application/json" }
+            })
+          )
+        );
+
+        expect(await screen.findByText("Me equivoqué")).toBeInTheDocument();
+        const bodies = screen.getAllByText(/Hola equipo|Me equivoqué|Chau/).map((node) => node.textContent);
+        expect(bodies).toEqual(["Me equivoqué", "Chau"]);
+      });
+
+      it("si llega message.deleted con el diálogo abierto, lo cierra y no llama a DELETE", async () => {
+        const fetchSpy = fetchStub(deleted);
+        renderConversation({ loadMessages: history, sendMessage: vi.fn(), realtimePath: "/ws/channels/1/" });
+        const user = userEvent.setup();
+
+        await openDeleteDialog(user);
+
+        act(() => FakeWebSocket.last.emit({ event: "message.deleted", message_id: 2 }));
+
+        await waitFor(() => expect(screen.queryByRole("dialog", { name: "Borrar mensaje" })).not.toBeInTheDocument());
+        expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument();
+        expect(fetchSpy).not.toHaveBeenCalled();
+      });
+
+      it("si el resync tras reconectar responde con datos viejos, el mensaje borrado no reaparece", async () => {
+        const pending = deferred();
+        const resync = deferred();
+        fetchStub(() => pending.promise);
+        const loadMessages = vi.fn().mockImplementationOnce(history).mockImplementationOnce(() => resync.promise);
+        renderConversation({ loadMessages, sendMessage: vi.fn(), realtimePath: "/ws/channels/1/" });
+        const user = userEvent.setup();
+
+        const dialog = await openDeleteDialog(user);
+        await user.click(within(dialog).getByRole("button", { name: "Borrar mensaje" }));
+        await waitFor(() => expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument());
+
+        act(() => FakeWebSocket.last.open());
+        await waitFor(() => expect(loadMessages).toHaveBeenCalledTimes(2));
+        await act(async () => resync.resolve([message(1, "Hola equipo"), mine, message(3, "Chau", ana)]));
+
+        expect(screen.queryByText("Me equivoqué")).not.toBeInTheDocument();
+        expect(screen.getByText("Hola equipo")).toBeInTheDocument();
+        expect(screen.getByText("Chau")).toBeInTheDocument();
+      });
+    });
+
+    it("tras elegir Borrar en el menú, el foco queda dentro del diálogo", async () => {
+      renderConversation({ loadMessages: history, sendMessage: vi.fn() });
+      const user = userEvent.setup();
+
+      const dialog = await openDeleteDialog(user);
+
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
     });
   });
 

@@ -28,6 +28,10 @@ Busca o crea el canal directo entre dos usuarios del workspace.
 - A diferencia de Rails, exige que el canal tenga exactamente esos participantes. Así el "chat con uno mismo" se reutiliza y no coincide con los directos de dos personas.
 - La creación se serializa por workspace (`select_for_update` en PostgreSQL) para evitar directos duplicados por condiciones de carrera.
 
+### `PresenceConnection`
+
+Un socket de workspace abierto (`channel_name` de Channels, único) y la última vez que dio señales (`last_seen_at`). No es un dato de negocio: lo escribe y lo lee solo `apps/chat/presence.py`, que también define cuánto dura una conexión sin renovarse. Ver [tiempo-real.md](tiempo-real.md#presencia).
+
 ## Workspaces (`apps/workspaces/models.py`)
 
 El token de invitación se genera con `secrets.token_urlsafe(16)`, equivalente a `SecureRandom.urlsafe_base64(16)`.
@@ -39,4 +43,4 @@ El token de invitación se genera con `secrets.token_urlsafe(16)`, equivalente a
 
 ## Datos de prueba
 
-`python manage.py seed` es el port de `db/seeds.rb`. Es idempotente: se puede correr varias veces.
+`python manage.py seed` es el port de `db/seeds.rb`. Es idempotente: se puede correr varias veces. Solo corre con `DJANGO_DEBUG=true`: crea un administrador con una contraseña pública, así que en producción falla a propósito.

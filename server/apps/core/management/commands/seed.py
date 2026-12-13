@@ -1,4 +1,5 @@
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from apps.accounts.models import User
@@ -23,6 +24,10 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
+        if not settings.DEBUG:
+            raise CommandError(
+                "seed solo corre con DJANGO_DEBUG=true: crea un administrador con una contraseña pública."
+            )
         admin = _user("admin@example.com", "Admin", admin=True)
         member = _user("ana@example.com", "Ana Pérez")
 

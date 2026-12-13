@@ -14,8 +14,11 @@ Copiar `server/.env.example` a `server/.env` (o definirlas en el panel de Railwa
 | `ALLOWED_HOSTS` | Hosts aceptados. `healthcheck.railway.app` se agrega siempre (ver más abajo). |
 | `FRONTEND_URL` | Origen del frontend: se usa para CORS, para el WebSocket y para el link del mail de recuperación. |
 | `CSRF_TRUSTED_ORIGINS` | Orígenes confiables para CSRF (admin). |
+| `RAILWAY_PUBLIC_DOMAIN` | La inyecta Railway: se agrega a `ALLOWED_HOSTS` y, con `https://`, a `CSRF_TRUSTED_ORIGINS`. |
 | `DATABASE_URL` | Sin ella se usa SQLite local; en producción, PostgreSQL. Railway la inyecta con el plugin de PostgreSQL. |
-| `REDIS_URL` | Capa de canales del tiempo real. Sin ella se usa una capa en memoria, que solo sirve con un proceso. |
+| `REDIS_URL` | Capa de canales del tiempo real y caché de los límites de intentos. Sin ella se usa memoria local, que solo sirve con un proceso. |
+| `THROTTLE_LOGIN`, `THROTTLE_LOGIN_EMAIL`, `THROTTLE_REGISTER`, `THROTTLE_PASSWORD_RESET` | Límites de intentos (formato DRF, ej. `10/min`). Por defecto: login 10/min por IP y 20/hora por cuenta; registro 10/hora por IP; recuperación de contraseña 10/hora por IP. |
+| `NUM_PROXIES` | Proxies delante de la app, para tomar la IP real de `X-Forwarded-For`. Por defecto 1 en producción (el proxy de Railway) y 0 en desarrollo. |
 | `MEDIA_ROOT` | Imágenes públicas (avatares e imágenes de workspace). |
 | `PRIVATE_MEDIA_ROOT` | Adjuntos de mensajes (solo se sirven por la vista autenticada). |
 | `MAX_ATTACHMENT_SIZE_MB`, `MAX_ATTACHMENTS_PER_MESSAGE`, `MAX_IMAGE_SIZE_MB` | Límites de archivos. |
@@ -27,6 +30,8 @@ Copiar `server/.env.example` a `server/.env` (o definirlas en el panel de Railwa
 ## Comportamientos de `settings.py`
 
 - **Health check de Railway**: Railway hace el health check con el host `healthcheck.railway.app`. Sin él en `ALLOWED_HOSTS`, `/up` respondería 400 y el deploy nunca quedaría sano. Además `/up` está exento de la redirección a HTTPS, porque el health check entra por HTTP interno.
+- **Límite de intentos**: login, registro y recuperación de contraseña usan throttles de DRF (`apps/accounts/throttles.py`). El login cuenta por IP y también por email, para frenar ataques distribuidos contra una misma cuenta. Al superar el límite se responde 429 con `Retry-After` y `{"errors": ["Demasiados intentos. Probá de nuevo más tarde."]}`.
+- **Contraseñas**: la API exige 8 caracteres mínimo (`User.validate`); `AUTH_PASSWORD_VALIDATORS` aplica el mismo mínimo a `createsuperuser`.
 - **Mail**: con `EMAIL_ASYNC` activo (por defecto) el envío corre en un hilo aparte, equivalente a `deliver_later`, así no bloquea la respuesta HTTP.
 - **Logging**: Django y daphne tienen su propio handler con `propagate: False`; sin eso cada línea se imprimiría dos veces.
 

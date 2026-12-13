@@ -10,7 +10,7 @@
 
 ## Tiempo real
 
-Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST: el socket solo trae los eventos `message.created` y `message.deleted`.
+Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST (y se borran con `DELETE /messages/:id`, ver [componentes.md](componentes.md#borrar-un-mensaje)): el socket solo trae los eventos `message.created` y `message.deleted`.
 
 - **Sin duplicados.** Aplicar un evento es idempotente: si el mensaje ya está en la lista no se agrega de nuevo, y si ya no está no se borra nada.
 - **Eco de un mensaje propio.** Si llega `message.created` de un mensaje que todavía se está enviando desde este navegador (mismo autor, mismo texto y misma cantidad de adjuntos), ocupa el lugar del borrador en vez de agregarse al final. Cuando después responde la API, el borrador ya no existe y no se duplica.
@@ -32,6 +32,16 @@ El servidor cierra con `4404` el socket de quien tiene abierto un canal que se b
 Quien borra un canal o el espacio de trabajo también recibe ese cierre, a veces antes que la respuesta de la API. Mientras el borrado está en curso, `WorkspaceScreen` ignora `onAccessLost` (`deletingRef`), para no navegar dos veces; la marca se limpia al cambiar de ruta o si el borrado falla.
 
 Los cambios que no cierran la conversación abierta (un canal renombrado, otro canal borrado) se ven al recargar la lista de canales. Si a alguien lo quitan mientras no tiene ninguna conversación abierta, no hay socket que avise: la próxima llamada a la API responde 404 y la pantalla muestra ese error.
+
+## Presencia
+
+`WorkspaceScreen` llama a `usePresence(workspaceId)` mientras el espacio de trabajo está en pantalla y pasa el resultado (`{ [userId]: "online" | "away" }`) a `WorkspaceSidebar` y, por el contexto del `Outlet`, a `DirectMessageScreen`.
+
+- Abre el socket del espacio de trabajo (`presenceService.realtimePath`, `/ws/workspaces/:id/`), aparte del de la conversación: queda abierto aunque se cambie de canal, así la persona no aparece ausente y en línea en cada navegación. El servidor cuenta ese socket como "en línea" (ver [server/tiempo-real.md](../server/tiempo-real.md#presencia)).
+- Cada vez que el socket se abre (también al reconectarse), pide el estado de todos (`presenceService.getAll`) y lo reemplaza, porque mientras estuvo desconectado pudo perderse cambios.
+- Aplica cada `presence.changed` al instante. Los que llegan mientras se espera el estado inicial se vuelven a aplicar sobre él, para que una respuesta más vieja no pise un cambio más nuevo. Si el socket se reconecta antes de que llegue la respuesta, solo se usa la del último pedido.
+- Al cambiar de espacio de trabajo se cierra el socket anterior y se empieza sin estados, en vez de mostrar los del espacio anterior.
+- El `ping` de `openRealtime` (cada 25 segundos) es también la señal de vida que el servidor usa para no contar conexiones caídas.
 
 ## Adjuntos
 
@@ -61,3 +71,4 @@ Cuando existan los endpoints, alcanza con reemplazar el cuerpo de las funciones 
 
 - `utils/theme.js` guarda el tema elegido. Sin almacenamiento disponible, el tema vale solo para esa visita.
 - `main.jsx` aplica el tema antes del primer render, para que no haya un destello con el tema equivocado.
+- `applyTheme` también actualiza `<meta name="theme-color">` con el color de `THEME_COLORS` del tema elegido, para que la barra del navegador y la de la app instalada acompañen al tema (ver [estilos.md](estilos.md#aplicación-instalable)).

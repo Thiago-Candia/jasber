@@ -15,6 +15,7 @@ import WorkspaceSidebar from "../components/workspace/WorkspaceSidebar";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkspaces } from "../context/WorkspaceContext";
 import { useCommandShortcut } from "../hooks/useCommandShortcut";
+import { usePresence } from "../hooks/usePresence";
 import { useResource } from "../hooks/useResource";
 import { channelService, workspaceService } from "../services";
 import { sameId } from "../utils/format";
@@ -31,6 +32,7 @@ const WorkspaceScreen = () => {
   const navigate = useNavigate();
   const { user, workspaces, status, error, reload, addWorkspace, removeWorkspace } = useWorkspaces();
   const workspace = workspaces.find((item) => sameId(item.id, workspaceId));
+  const presence = usePresence(workspace ? workspaceId : null);
   const channels = useResource(() => channelService.getByWorkspace(workspaceId), workspaceId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [modal, setModal] = useState(null);
@@ -256,6 +258,7 @@ const WorkspaceScreen = () => {
           workspace={workspace}
           channels={channels}
           currentUser={user}
+          presence={presence}
           isOpen={isSidebarOpen}
           onCreateChannel={() => setOpenModal("channel")}
           onInvite={() => setOpenModal("invite")}
@@ -270,6 +273,7 @@ const WorkspaceScreen = () => {
               workspace,
               channels,
               user,
+              presence,
               isOwner,
               openCreateChannel: () => setOpenModal("channel"),
               openChannelModal,

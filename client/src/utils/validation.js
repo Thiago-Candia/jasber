@@ -1,6 +1,12 @@
+import {
+  MAX_PASSWORD_BYTES,
+  MIN_PASSWORD_LENGTH,
+  characterCount,
+  passwordBytes
+} from "./passwordStrength";
+
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const MIN_PASSWORD_LENGTH = 8;
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export const validateEmail = (email) => {
@@ -13,8 +19,11 @@ export const validateRequired = (value, message) => (value.trim() ? null : messa
 
 export const validateNewPassword = (password) => {
   if (!password) return "Ingresá una contraseña.";
-  if (password.length < MIN_PASSWORD_LENGTH) {
+  if (characterCount(password) < MIN_PASSWORD_LENGTH) {
     return `La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres.`;
+  }
+  if (passwordBytes(password) > MAX_PASSWORD_BYTES) {
+    return `La contraseña no puede superar los ${MAX_PASSWORD_BYTES} bytes.`;
   }
   return null;
 };

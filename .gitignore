@@ -4,6 +4,11 @@
 .claude/
 .claude/agents/
 
+# Método de trabajo para agentes de IA (documentación local)
+AGENTS.md
+CLAUDE.md
+CLAUDE.local.md
+
 # Prompts de trabajo (no forman parte del repositorio)
 PROMPT_*.md
 

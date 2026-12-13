@@ -1,7 +1,8 @@
 import * as m from "motion/react-m";
 import { lazy, Suspense } from "react";
-import { formatMessageTime } from "../utils/format";
+import { formatMessageTime, sameId } from "../utils/format";
 import Avatar from "./Avatar";
+import FormattedText from "./FormattedText";
 import MessageAttachments from "./MessageAttachments";
 import MessageReactions from "./MessageReactions";
 
@@ -24,7 +25,8 @@ const Message = ({
   onToggleReaction,
   onReply,
   onRetrySend,
-  onDiscard
+  onDiscard,
+  onDelete
 }) => {
   const sender = message.sender || {};
   const senderName = sender.name || sender.email || "Usuario";
@@ -74,14 +76,14 @@ const Message = ({
           )}
           {quote && <blockquote className="message__quote">{quote}</blockquote>}
           {(text || message.justSent) && (
-            <p className="message__body">
-              {text}
+            <div className="message__body">
+              <FormattedText text={text} />
               {message.justSent && (
                 <span className="message__check" aria-hidden="true">
                   ✓
                 </span>
               )}
-            </p>
+            </div>
           )}
           <MessageAttachments attachments={message.attachments} />
           {message.localStatus === "sending" && <p className="message__state">Enviando…</p>}
@@ -110,6 +112,7 @@ const Message = ({
               message={message}
               onReact={(emoji) => onToggleReaction(message.id, emoji)}
               onReply={onReply}
+              onDelete={currentUserId != null && sameId(sender.id, currentUserId) ? onDelete : null}
             />
           </Suspense>
         )}
