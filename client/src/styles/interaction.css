@@ -231,7 +231,9 @@
 .emoji-picker em-emoji-picker {
   --border-radius: 0;
   max-width: min(352px, calc(100vw - 24px));
-  height: 360px;
+  height: min(360px, calc(50vh - 44px));
+  height: min(360px, calc(50dvh - 44px));
+  min-height: 200px;
 }
 
 .menu {
@@ -339,7 +341,7 @@
   padding: 0 0.4rem;
   border-radius: 999px;
   background: var(--color-accent);
-  color: #fff;
+  color: var(--color-on-accent);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -704,7 +706,8 @@
 
 .palette-content {
   position: fixed;
-  top: 14vh;
+  top: calc(14vh + var(--safe-top));
+  top: calc(14dvh + var(--safe-top));
   left: 50%;
   z-index: 91;
   width: min(92vw, 560px);
@@ -725,6 +728,7 @@
   border-bottom: 1px solid var(--color-border);
   background: transparent;
   font-size: 1rem;
+  text-overflow: ellipsis;
 }
 
 .palette__input:focus-visible {
@@ -733,7 +737,9 @@
 
 .palette__list {
   max-height: min(55vh, 360px);
+  max-height: min(55dvh, 360px);
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 0.35rem;
 }
 
@@ -787,6 +793,19 @@
   animation: pop-in 0.18s ease;
 }
 
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (max-width: 600px) {
+  .modal {
+    animation: sheet-in 0.22s ease;
+  }
+}
+
 @media (max-width: 768px) {
   .search-trigger {
     justify-content: center;
@@ -820,18 +839,57 @@
   .composer__attach,
   .composer__send,
   .composer__file-remove,
+  .composer__reply-cancel,
   .attachment__download {
     width: var(--touch-target);
     height: var(--touch-target);
   }
 
   .button--small,
-  .jump-to-latest {
+  .jump-to-latest,
+  .sidebar-link,
+  .sidebar__action,
+  .sidebar__toggle,
+  .menu__item,
+  .palette__item,
+  .reaction {
     min-height: var(--touch-target);
+  }
+
+  .composer__input {
+    min-height: var(--touch-target);
+    padding: 0.625rem 0;
+  }
+
+  .emoji-picker em-emoji-picker {
+    --font-size: 17px;
   }
 
   .message-actions {
     top: -1.5rem;
+  }
+}
+
+@media (hover: none) {
+  a:active,
+  button:active:not(:disabled),
+  [role="menuitem"]:active,
+  [role="option"]:active {
+    opacity: 0.7;
+  }
+}
+
+@media (max-width: 400px) {
+  .message-actions {
+    right: 0.5rem;
+  }
+
+  .typing {
+    padding: 0 0.5rem;
+  }
+
+  .unread-divider {
+    margin: 0.75rem 0.5rem 0;
   }
 }
 

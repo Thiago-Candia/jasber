@@ -18,7 +18,7 @@ const HomeScreen = () => {
       <main className="page__main home">
         <p className="home__greeting">{user ? `¡Hola de nuevo, ${user.name}!` : "¡Hola de nuevo!"}</p>
 
-        <section className="panel" aria-labelledby="workspaces-title">
+        <section className="panel panel--section" aria-labelledby="workspaces-title">
           <h1 id="workspaces-title" className="panel__title">
             Tus espacios de trabajo
           </h1>
@@ -42,10 +42,13 @@ const HomeScreen = () => {
                   </div>
                   <Link
                     to={`/workspace/${workspace.id}`}
-                    className="button button--primary"
+                    className="workspace-card__link"
                     aria-label={`Abrir ${workspace.name}`}
                   >
-                    Abrir
+                    <span className="workspace-card__cta">Abrir</span>
+                    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+                      <path fill="currentColor" d="m9.4 6 6 6-6 6L8 16.6l4.6-4.6L8 7.4 9.4 6Z" />
+                    </svg>
                   </Link>
                 </li>
               ))}
@@ -61,7 +64,7 @@ const HomeScreen = () => {
             ¿Querés usar Jasber con otro equipo?
           </h2>
           <Link to="/new-workspace" className="button button--primary">
-            Crear un espacio de trabajo
+            Crear espacio de trabajo
           </Link>
         </section>
 

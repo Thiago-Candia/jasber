@@ -46,7 +46,7 @@ const CreateWorkspaceScreen = () => {
     <div className="page">
       <AppHeader showCreate={false} />
       <main className="page__main page__main--narrow">
-        <section className="panel" aria-labelledby="create-workspace-title">
+        <section className="panel panel--section" aria-labelledby="create-workspace-title">
           <h1 id="create-workspace-title" className="panel__title">
             Crear un espacio de trabajo
           </h1>
@@ -57,7 +57,7 @@ const CreateWorkspaceScreen = () => {
             <TextField
               label="Nombre del espacio de trabajo"
               name="name"
-              placeholder="Por ejemplo: Equipo de Producto"
+              placeholder="Ej.: Equipo de Producto"
               maxLength={80}
               value={name}
               onChange={(event) => setName(event.target.value)}
