@@ -39,4 +39,4 @@ El token de invitación se genera con `secrets.token_urlsafe(16)`, equivalente a
 
 ## Datos de prueba
 
-`python manage.py seed` es el port de `db/seeds.rb`. Es idempotente: se puede correr varias veces.
+`python manage.py seed` es el port de `db/seeds.rb`. Es idempotente: se puede correr varias veces. Solo corre con `DJANGO_DEBUG=true`: crea un administrador con una contraseña pública, así que en producción falla a propósito.
