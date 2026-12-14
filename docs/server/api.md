@@ -8,7 +8,7 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 |---|---|
 | `apps/accounts/views.py` (registro, sesión, perfil, recuperación de contraseña) | `users_controller`, `sessions_controller`, `profiles_controller`, `password_resets_controller` |
 | `apps/workspaces/views.py` (workspaces, invitaciones, membresías) | `workspaces_controller`, `memberships_controller` |
-| `apps/chat/views.py` (canales, mensajes, directos, adjuntos) | `channels_controller`, `messages_controller`, `direct_messages_controller` y el concern `ChannelMessages` |
+| `apps/chat/views.py` (canales, mensajes, directos, adjuntos, reacciones) | `channels_controller`, `messages_controller`, `direct_messages_controller` y el concern `ChannelMessages` |
 
 `GET /up` es el health check (equivalente al de Rails).
 
@@ -25,6 +25,7 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - Todo acceso a un canal pasa por `Channel.objects.accessible_by(user)`.
 - Un workspace del que no sos miembro responde 404 (no se revela que existe). Si sos miembro pero no dueño, las acciones de dueño responden 403.
 - Solo se pueden borrar mensajes propios; los ajenos responden 404, como en Rails.
+- Se puede reaccionar a cualquier mensaje de un canal accesible, sea propio o ajeno. Un mensaje de un canal no accesible responde 404, igual que uno inexistente.
 - Decisión de la migración: el listado de canales muestra solo los canales accesibles (los privados ajenos ya no aparecen). Los directos siguen excluidos, como en Rails.
 
 ## Administración de workspaces y canales
@@ -53,6 +54,27 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - `status` es `online` (tiene al menos un socket de workspace abierto) o `away` (ninguno). Los cambios posteriores llegan por el evento `presence.changed` del WebSocket; el diseño está en [tiempo-real.md](tiempo-real.md#presencia).
 - Como el resto de las rutas del workspace, quien no es miembro recibe 404.
 
+## Reacciones
+
+Cada persona agrega o quita su propia reacción a un mensaje. No hay endpoint para alternar: el cliente decide si agregar o quitar según lo que ve.
+
+| Método y ruta | Cuerpo / query | Respuesta |
+|---|---|---|
+| `POST /messages/:id/reactions` | `{"emoji": "👍"}` | `201` si la agregó, `200` si ya existía. |
+| `DELETE /messages/:id/reactions?emoji=👍` | El emoji va en el query string, codificado (`encodeURIComponent`). | `200`, la haya quitado o no. |
+
+Las dos devuelven las reacciones del mensaje como quedaron:
+
+```json
+{"message_id": 12, "reactions": [{"emoji": "🎉", "user_ids": [2, 1]}, {"emoji": "👍", "user_ids": [3]}]}
+```
+
+- Las dos operaciones son idempotentes: repetir un `POST` no duplica la reacción y un `DELETE` de una reacción que no existe no falla. Así un reintento del cliente no deja un estado distinto del que pidió.
+- `emoji` es obligatorio, sin espacios alrededor y de hasta 32 caracteres (alcanza para emojis compuestos, como tonos de piel, banderas o secuencias con `ZWJ`). Si no cumple, responde 422 (`"Emoji no puede estar en blanco"`, `"Emoji no es válido"` o `"Emoji es demasiado largo (32 caracteres máximo)"`). El servidor no verifica que sea un emoji: el cliente solo manda los del selector.
+- La base tiene una restricción única por mensaje, persona y emoji. `get_or_create` resuelve el caso de dos `POST` simultáneos iguales.
+- Solo cuando la reacción cambió de verdad se emite `reactions.updated` por el WebSocket del canal (ver [tiempo-real.md](tiempo-real.md#reacciones)).
+- Las reacciones se borran junto con el mensaje (y con la persona que reaccionó).
+
 ## Parámetros
 
 - `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.
@@ -72,6 +94,7 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 
 - Las fechas van en UTC con milisegundos y sufijo `Z` (`2026-11-06T04:02:03.123Z`), como Rails.
 - `attachments` es un campo nuevo y retrocompatible de los mensajes.
+- `reactions` también: cada mensaje trae `[{"emoji": "👍", "user_ids": [1, 2]}]`. Los emojis van en el orden de su primera reacción y, dentro de cada uno, las personas en el orden en que reaccionaron. Es una lista vacía si nadie reaccionó. El historial las trae con `prefetch_related`, así que no suma una consulta por mensaje.
 
 ## Recuperación de contraseña
 

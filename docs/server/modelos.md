@@ -28,6 +28,10 @@ Busca o crea el canal directo entre dos usuarios del workspace.
 - A diferencia de Rails, exige que el canal tenga exactamente esos participantes. Así el "chat con uno mismo" se reutiliza y no coincide con los directos de dos personas.
 - La creación se serializa por workspace (`select_for_update` en PostgreSQL) para evitar directos duplicados por condiciones de carrera.
 
+### `Reaction`
+
+Un emoji de una persona en un mensaje (`reactions`), único por mensaje, persona y emoji. `validate()` exige un emoji no vacío, sin espacios alrededor y de hasta `EMOJI_MAX_LENGTH` (32) caracteres. El orden por `created_at, id` es el que usa la API para agrupar las reacciones de cada mensaje (`serialize_reactions`). Ver [api.md](api.md#reacciones).
+
 ### `PresenceConnection`
 
 Un socket de workspace abierto (`channel_name` de Channels, único) y la última vez que dio señales (`last_seen_at`). No es un dato de negocio: lo escribe y lo lee solo `apps/chat/presence.py`, que también define cuánto dura una conexión sin renovarse. Ver [tiempo-real.md](tiempo-real.md#presencia).

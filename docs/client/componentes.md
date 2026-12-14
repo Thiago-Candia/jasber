@@ -13,7 +13,7 @@ Props principales:
 | Prop | Uso |
 |---|---|
 | `currentUser` | Quien escribe. Se usa para mostrar sus mensajes mientras se envían y para marcar sus reacciones. |
-| `storageKey` | Identifica la conversación para recordar qué mensajes ya se vieron y sus reacciones. |
+| `storageKey` | Identifica la conversación para recordar qué mensajes ya se vieron. Las reacciones ya no dependen de esta clave: vienen con los mensajes (ver [estado-y-datos.md](estado-y-datos.md#reacciones)). |
 | `realtimePath` | Ruta del WebSocket de la conversación (`channelService.realtimePath` o `directMessageService.realtimePath`). Sin ella no hay actualización en vivo. |
 | `onAccessLost` | Se llama cuando el servidor cierra el socket con `4404` (la conversación se borró o se perdió el acceso). Sin ella, la conversación se recarga y muestra el error de la API. |
 | `headerActions` | Botones que se muestran a la derecha del título. `ChannelScreen` los usa para "Renombrar" y "Borrar" el canal. |

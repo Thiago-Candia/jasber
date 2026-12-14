@@ -10,9 +10,9 @@
 
 ## Tiempo real
 
-Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST (y se borran con `DELETE /messages/:id`, ver [componentes.md](componentes.md#borrar-un-mensaje)): el socket solo trae los eventos `message.created` y `message.deleted`.
+Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`services/realtime.js`) y lo cierra al salir de ella. Los mensajes se siguen enviando por la API REST (y se borran con `DELETE /messages/:id`, ver [componentes.md](componentes.md#borrar-un-mensaje)): el socket solo trae los eventos `message.created`, `message.deleted` y `reactions.updated`.
 
-- **Sin duplicados.** Aplicar un evento es idempotente: si el mensaje ya está en la lista no se agrega de nuevo, y si ya no está no se borra nada.
+- **Sin duplicados.** Aplicar un evento es idempotente: si el mensaje ya está en la lista no se agrega de nuevo, y si ya no está no se borra nada. `reactions.updated` reemplaza las reacciones del mensaje por las que trae el evento, así que recibirlo dos veces no cambia nada.
 - **Eco de un mensaje propio.** Si llega `message.created` de un mensaje que todavía se está enviando desde este navegador (mismo autor, mismo texto y misma cantidad de adjuntos), ocupa el lugar del borrador en vez de agregarse al final. Cuando después responde la API, el borrador ya no existe y no se duplica.
 - **Eventos durante la carga.** Los que llegan antes de que termine de cargar el historial se guardan y se aplican apenas termina.
 - **Reconexión.** `openRealtime` reintenta solo si la conexión se cae, con esperas de 1, 2, 5, 10 y 30 segundos, y reintenta enseguida cuando el navegador vuelve a tener red (`online`). Cada 25 segundos manda un `ping` para que los proxies no corten el socket por inactividad.
@@ -65,16 +65,22 @@ Los cambios que no cierran la conversación abierta (un canal renombrado, otro c
 
 ## Reacciones
 
-La API todavía no tiene endpoints de reacciones, así que hoy se guardan en el navegador (`localStorage`, clave `reactions:v1`).
+Las reacciones se guardan en el servidor (`reactions`, ver [server/api.md](../server/api.md#reacciones)) y las ve toda persona con acceso a la conversación. Ya no se usa `localStorage`: lo que quedó guardado con la clave `reactions:v1` en versiones anteriores no se migra ni se lee.
 
-- `reaction.service.js` es la capa de reacciones:
-  - `getByConversation(conversationKey)` devuelve `{ [messageId]: [{ emoji, userIds }] }`.
-  - `toggle(conversationKey, messageId, emoji, userId)` agrega o quita la reacción de `userId` y devuelve las reacciones actualizadas de ese mensaje.
-- `utils/reactions.js` define el formato de las reacciones de un mensaje: `[{ emoji, userIds: [...] }]`, en el orden en que se crearon.
-- `useReactions` expone las reacciones de una conversación. Si no hay `conversationKey`, viven solo en memoria.
-- Si el navegador no tiene almacenamiento disponible, las reacciones valen solo mientras la pantalla está abierta.
+- **De dónde salen.** Cada mensaje de la API trae `reactions: [{ emoji, user_ids }]`. `useMessages` las guarda dentro del mensaje, como el resto de sus datos, y las actualiza con el evento `reactions.updated` del WebSocket y con `updateMessage(messageId, update)`.
+- **Formato en el cliente.** `utils/reactions.js` convierte de y hacia la API (`fromApi`, `toApi`) al formato `[{ emoji, userIds }]` que usan los componentes, en el mismo orden en que llegan. `setReaction(reactions, emoji, userId, reacted)` deja a la persona con o sin ese emoji; `toggleReaction` lo alterna.
+- **`reaction.service.js`.** `add(messageId, emoji)` hace `POST /messages/:id/reactions` y `remove(messageId, emoji)` hace `DELETE /messages/:id/reactions?emoji=…`.
+- **`useReactions({ messages, updateMessage, currentUserId })`** devuelve `reactions` (`{ [messageId]: [{ emoji, userIds }] }`) y `toggle(messageId, emoji)`. La conversión de cada mensaje se cachea por la lista que trae la API, así un mensaje que no cambió recibe el mismo arreglo.
 
-Cuando existan los endpoints, alcanza con reemplazar el cuerpo de las funciones de `reactionService` por llamadas a `api` (por ejemplo `GET`/`POST`/`DELETE` sobre `/messages/:id/reactions`). El resto de la app no cambia, porque todo pasa por `useReactions`.
+### Toggle optimista
+
+1. `toggle` decide si agregar o quitar según lo que se ve en ese momento, y anota la operación como pendiente. Las reacciones que se muestran son las confirmadas del mensaje con las pendientes aplicadas encima, así el cambio se ve al instante.
+2. Cuando la API responde bien, la operación se aplica a las reacciones confirmadas del mensaje y se quita de las pendientes. No se reemplazan por la lista que devuelve la API: esa lista pudo armarse antes que un `reactions.updated` que ya llegó, y pisarlo borraría una reacción de otra persona.
+3. Si la API falla, la operación se descarta (lo que se ve vuelve a ser lo confirmado) y se avisa con `toast.error`. No hace falta guardar el estado anterior para deshacer.
+4. Mientras hay una operación pendiente, un `reactions.updated` que no la incluye (por ejemplo, la reacción de otra persona que se guardó antes) no la borra de la pantalla: la pendiente se sigue aplicando encima. Y si el evento ya la incluye, aplicarla de nuevo no la duplica, porque `setReaction` deja un estado, no suma.
+5. Las operaciones sobre un mismo mensaje y emoji se mandan de a una, en orden: si alguien toca el chip dos veces rápido, el `DELETE` sale recién cuando terminó el `POST`, así el servidor termina en el mismo estado que la pantalla.
+
+Los mensajes que todavía se están enviando o que fallaron no aceptan reacciones (no tienen id del servidor).
 
 ## Última vez visto
 

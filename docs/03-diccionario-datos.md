@@ -14,6 +14,7 @@
 - [Membresías de canal (`channel_memberships`)](#membresías-de-canal-channel_memberships) — M6 Canales / M8 DM
 - [Mensajes (`messages`)](#mensajes-messages) — M7 Mensajes
 - [Adjuntos (`attachments`)](#adjuntos-attachments) — M7 Mensajes
+- [Reacciones (`reactions`)](#reacciones-reactions) — M7 Mensajes
 
 ## Usuarios (`users`)
 
@@ -50,7 +51,7 @@ Espacios de trabajo. Cada uno tiene un único dueño (creador), miembros (vía `
 | Columna | Tipo PostgreSQL | Nulo | Valor por defecto (BD) | Clave | Descripción | Regla de negocio / evidencia |
 |---|---|---|---|---|---|---|
 | `id` | bigint | NO | identidad | PK | Identificador del espacio de trabajo. | — |
-| `duenoId` (`owner_id`) | bigint | NO | — | FK → Usuarios, id (`users.id`) · IDX | Usuario creador y dueño del espacio de trabajo. | `ForeignKey` (`workspaces/models.py:15`). `owned_by()` (`:29-30`) es la base de editar/borrar el espacio de trabajo, gestionar miembros y editar/borrar canales (`workspaces/views.py:27-29`, `chat/views.py:93`). |
+| `duenoId` (`owner_id`) | bigint | NO | — | FK → Usuarios, id (`users.id`) · IDX | Usuario creador y dueño del espacio de trabajo. | `ForeignKey` (`workspaces/models.py:15`). `owned_by()` (`:29-30`) es la base de editar/borrar el espacio de trabajo, gestionar miembros y editar/borrar canales (`workspaces/views.py:27-29`, `chat/views.py:97`). |
 | `nombre` (`name`) | varchar(255) | NO | — | — | Nombre del espacio de trabajo. | Obligatorio y ≤ 255 — `validate()` (`workspaces/models.py:36-42`). |
 | `tokenDeInvitacion` (`invite_token`) | varchar(255) | SÍ | — | UK | Token del enlace de invitación (`/join/:token`). | Se genera en `save()` al crear (`workspaces/models.py:44-47`). `null=True` aunque siempre se asigna — H5. |
 | `imagen` (`image`) | varchar(100) | SÍ | — | — | Ruta relativa de la imagen (`workspaces/…`) dentro de `MEDIA_ROOT`; `NULL` si no hay. | `ImageField` (`workspaces/models.py:17`): reemplaza a Active Storage. |
@@ -168,8 +169,8 @@ Mensajes enviados a un canal (incluye canales directos). Inmutables: solo se cre
 | Columna | Tipo PostgreSQL | Nulo | Valor por defecto (BD) | Clave | Descripción | Regla de negocio / evidencia |
 |---|---|---|---|---|---|---|
 | `id` | bigint | NO | identidad | PK | Identificador del mensaje. | — |
-| `canalId` (`channel_id`) | bigint | NO | — | FK → Canales, id (`channels.id`) · IDX | Canal destino. | `ForeignKey` (`chat/models.py:124`). La API exige `accessible_by` (`chat/views.py:113`). |
-| `usuarioId` (`user_id`) | bigint | NO | — | FK → Usuarios, id (`users.id`) · IDX | Autor del mensaje. | `ForeignKey` (`chat/models.py:125`). Solo el autor puede borrarlo (`chat/views.py:119`). |
+| `canalId` (`channel_id`) | bigint | NO | — | FK → Canales, id (`channels.id`) · IDX | Canal destino. | `ForeignKey` (`chat/models.py:124`). La API exige `accessible_by` (`chat/views.py:117`). |
+| `usuarioId` (`user_id`) | bigint | NO | — | FK → Usuarios, id (`users.id`) · IDX | Autor del mensaje. | `ForeignKey` (`chat/models.py:125`). Solo el autor puede borrarlo (`chat/views.py:123`). |
 | `texto` (`body`) | text | NO | — | — | Texto del mensaje; puede ser vacío si el mensaje trae adjuntos. | `blank=True` (`chat/models.py:126`); la regla "texto o adjuntos" vive en `validate()` (`:137-141`) y la BD no la impone (H19). |
 | `fechaDeCreacion` (`created_at`) | timestamp with time zone | NO | — | — | Fecha de creación del registro. | `auto_now_add`: lo completa Django; la BD no tiene `DEFAULT` (H18). |
 | `fechaDeModificacion` (`updated_at`) | timestamp with time zone | NO | — | — | Fecha de última modificación. | `auto_now`: lo completa Django; la BD no tiene `DEFAULT` (H18). |
@@ -198,10 +199,10 @@ Archivos adjuntos de un mensaje. Se guardan en `PRIVATE_MEDIA_ROOT` y solo se de
 |---|---|---|---|---|---|---|
 | `id` | bigint | NO | identidad | PK | Identificador del adjunto. | — |
 | `mensajeId` (`message_id`) | bigint | NO | — | FK → Mensajes, id (`messages.id`) · IDX | Mensaje al que pertenece. | `ForeignKey` (`chat/models.py:162`). |
-| `archivo` (`file`) | varchar(100) | NO | — | — | Ruta relativa del archivo (`attachments/AAAA/MM/…`) en el almacenamiento privado. | `FileField` con `private_storage` (`chat/models.py:144-163`): sin URL pública. Descarga: `GET /api/v1/attachments/:id` verificando `accessible_by` (`chat/views.py:137-140`). |
-| `nombreDelArchivo` (`filename`) | varchar(255) | NO | — | — | Nombre original del archivo. | ≤ 255 (`chat/models.py:164`; `chat/views.py:57`). |
-| `tipoDeContenido` (`content_type`) | varchar(255) | NO | — | — | Tipo MIME declarado. | Vacío si no se pudo determinar (`chat/models.py:165`; `chat/views.py:58`). |
-| `tamanoEnBytes` (`byte_size`) | bigint | NO | — | — | Tamaño en bytes. | `PositiveBigIntegerField` ⇒ `CHECK (byte_size >= 0)` en la BD (`chat/models.py:166`). Límites de tamaño/cantidad solo en la vista (`chat/views.py:27-39`). CHECK `"byte_size" >= 0`. |
+| `archivo` (`file`) | varchar(100) | NO | — | — | Ruta relativa del archivo (`attachments/AAAA/MM/…`) en el almacenamiento privado. | `FileField` con `private_storage` (`chat/models.py:144-163`): sin URL pública. Descarga: `GET /api/v1/attachments/:id` verificando `accessible_by` (`chat/views.py:141-144`). |
+| `nombreDelArchivo` (`filename`) | varchar(255) | NO | — | — | Nombre original del archivo. | ≤ 255 (`chat/models.py:164`; `chat/views.py:61`). |
+| `tipoDeContenido` (`content_type`) | varchar(255) | NO | — | — | Tipo MIME declarado. | Vacío si no se pudo determinar (`chat/models.py:165`; `chat/views.py:62`). |
+| `tamanoEnBytes` (`byte_size`) | bigint | NO | — | — | Tamaño en bytes. | `PositiveBigIntegerField` ⇒ `CHECK (byte_size >= 0)` en la BD (`chat/models.py:166`). Límites de tamaño/cantidad solo en la vista (`chat/views.py:31-43`). CHECK `"byte_size" >= 0`. |
 | `fechaDeCreacion` (`created_at`) | timestamp with time zone | NO | — | — | Fecha de creación del registro. | `auto_now_add`: lo completa Django; la BD no tiene `DEFAULT` (H18). |
 
 **Índices y restricciones**
@@ -215,3 +216,29 @@ Archivos adjuntos de un mensaje. Se guardan en `PRIVATE_MEDIA_ROOT` y solo se de
 |---|---|---|
 | `mensajeId` (`message_id`) | Mensajes, id (`messages.id`) | `on_delete=CASCADE` en el ORM (`apps/chat/models.py:162`) |
 
+## Reacciones (`reactions`)
+
+**Módulo:** M7 Mensajes · **Modelo:** `server/apps/chat/models.py:191` (clase `Reaction`)
+
+Emojis con los que cada persona reacciona a un mensaje. Cada fila es un emoji de una persona en un mensaje. **Tabla nueva respecto del backend Rails** (#4).
+
+| Columna | Tipo PostgreSQL | Nulo | Valor por defecto (BD) | Clave | Descripción | Regla de negocio / evidencia |
+|---|---|---|---|---|---|---|
+| `id` | bigint | NO | identidad | PK | Identificador de la reacción. | — |
+| `mensajeId` (`message_id`) | bigint | NO | — | FK → Mensajes, id (`messages.id`) · IDX · UK | Mensaje al que se reacciona. | `ForeignKey` (`chat/models.py:194`). Solo se reacciona a mensajes de canales accesibles (`chat/views.py:157-159`). |
+| `usuarioId` (`user_id`) | bigint | NO | — | FK → Usuarios, id (`users.id`) · IDX · UK | Persona que reacciona. | `ForeignKey` (`chat/models.py:195`). Siempre es quien hace la request: nadie agrega ni quita reacciones ajenas (`chat/views.py:169-183`). |
+| `emoji` | varchar(32) | NO | — | UK | Emoji elegido, tal cual (puede ser compuesto: tono de piel, bandera, secuencia con ZWJ). | Obligatorio, sin espacios alrededor y ≤ 32 en `validate()` (`chat/models.py:209-218`); la BD solo impone el largo. |
+| `fechaDeCreacion` (`created_at`) | timestamp with time zone | NO | — | — | Fecha de creación del registro. Define el orden de las reacciones en la API. | `auto_now_add`: lo completa Django; la BD no tiene `DEFAULT` (H18). |
+
+**Índices y restricciones**
+
+- Índice sobre (`message_id`) (automático por la clave foránea).
+- Índice sobre (`user_id`) (automático por la clave foránea).
+- Único sobre (`message_id`, `user_id`, `emoji`): una persona no repite el mismo emoji en un mensaje (`reactions_unique_per_message_user_emoji`, `chat/models.py:203`).
+
+**Claves foráneas** (la BD no define `ON DELETE`; la cascada la ejecuta el ORM)
+
+| Clave foránea | Referencia | Borrado en cascada |
+|---|---|---|
+| `mensajeId` (`message_id`) | Mensajes, id (`messages.id`) | `on_delete=CASCADE` en el ORM (`apps/chat/models.py:194`) |
+| `usuarioId` (`user_id`) | Usuarios, id (`users.id`) | `on_delete=CASCADE` en el ORM (`apps/chat/models.py:195`) |

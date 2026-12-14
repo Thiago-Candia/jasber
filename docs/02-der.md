@@ -25,6 +25,8 @@ erDiagram
     canales ||--o{ mensajes : "contiene"
     usuarios ||--o{ mensajes : "envía"
     mensajes ||--o{ adjuntos : "tiene adjuntos"
+    mensajes ||--o{ reacciones : "recibe"
+    usuarios ||--o{ reacciones : "reacciona"
 
     usuarios {
         bigint id PK
@@ -67,6 +69,11 @@ erDiagram
         atributo tipoDeContenido "real: content_type"
         atributo tamanoEnBytes "real: byte_size"
     }
+    reacciones {
+        bigint id PK
+        atributo emoji "real: emoji"
+        atributo fechaDeCreacion "real: created_at"
+    }
 ```
 
 ### Lectura en lenguaje natural
@@ -77,6 +84,7 @@ erDiagram
 - Un **usuario** participa en 0..N canales y un **canal** tiene 0..N participantes: N:M resuelta por **membresías de canal**. El acceso a canales `private` y `direct` depende de esta tabla; los `public` se abren a todo miembro del espacio de trabajo.
 - Un **canal** contiene 0..N **mensajes** y cada mensaje lo escribe exactamente un **usuario**.
 - Un **mensaje** puede tener 0..N **adjuntos** (`attachments`).
+- Un **usuario** puede reaccionar a 0..N **mensajes** y un mensaje puede tener 0..N **reacciones** (`reactions`). Cada reacción es un emoji de una persona en un mensaje; una persona puede poner varios emojis distintos en el mismo mensaje, pero no repetir uno.
 - El avatar del usuario y la imagen del espacio de trabajo ya no son relaciones: son columnas (`users.avatar`, `workspaces.image`) con la ruta del archivo.
 
 ## 2. Cardinalidades, con evidencia
@@ -91,7 +99,9 @@ erDiagram
 | R4b | Canales → Membresías de canal (`channels → channel_memberships`) | (1,1) ── (0,N) | Una participación pertenece a un canal. Un `direct` tiene 2 participaciones (1 si es consigo mismo); en `public` la participación es implícita (todo miembro del espacio de trabajo accede). | `channel_memberships.channel_id` NO NULO, FK; `apps/chat/models.py:107`; `chat/models.py:16-21,99-101` |
 | R5 | Canales → Mensajes (`channels → messages`) | (1,1) ── (0,N) | Un mensaje pertenece a exactamente un canal; un canal tiene 0..N mensajes. | `messages.channel_id` NO NULO, FK; `apps/chat/models.py:124` |
 | R6 | Usuarios → Mensajes (`users → messages`) | (1,1) ── (0,N) | Un mensaje tiene exactamente un autor; un usuario escribe 0..N mensajes. | `messages.user_id` NO NULO, FK; `apps/chat/models.py:125` |
-| R7 | Mensajes → Adjuntos (`messages → attachments`) | (1,1) ── (0,N) | Un adjunto pertenece a exactamente un mensaje; un mensaje tiene 0..N adjuntos (máx. 10 por la vista). **Relación nueva respecto de Rails.** | `attachments.message_id` NO NULO, FK; `apps/chat/models.py:162`; `chat/views.py:27-30` |
+| R7 | Mensajes → Adjuntos (`messages → attachments`) | (1,1) ── (0,N) | Un adjunto pertenece a exactamente un mensaje; un mensaje tiene 0..N adjuntos (máx. 10 por la vista). **Relación nueva respecto de Rails.** | `attachments.message_id` NO NULO, FK; `apps/chat/models.py:162`; `chat/views.py:31-34` |
+| R8a | Mensajes → Reacciones (`messages → reactions`) | (1,1) ── (0,N) | Una reacción pertenece a exactamente un mensaje; un mensaje tiene 0..N reacciones. **Relación nueva respecto de Rails.** | `reactions.message_id` NO NULO, FK; `apps/chat/models.py:194` |
+| R8b | Usuarios → Reacciones (`users → reactions`) | (1,1) ── (0,N) | Una reacción es de exactamente una persona; una persona puede reaccionar 0..N veces, sin repetir emoji en un mismo mensaje. | `reactions.user_id` NO NULO, FK; `apps/chat/models.py:195`; UK `(message_id, user_id, emoji)` (`:203`) |
 
 El mínimo 0 del lado hijo es el que garantiza la BD; las reglas de aplicación que lo elevan están indicadas en la lectura. Todas las claves foráneas usan `on_delete=CASCADE` **a nivel ORM**: en PostgreSQL Django crea las claves foráneas sin `ON DELETE` y como `DEFERRABLE INITIALLY DEFERRED`; el borrado en cascada lo ejecuta el ORM (H9).
 
@@ -110,6 +120,8 @@ erDiagram
     canales ||--o{ mensajes : "contiene"
     usuarios ||--o{ mensajes : "envía"
     mensajes ||--o{ adjuntos : "tiene adjuntos"
+    mensajes ||--o{ reacciones : "recibe"
+    usuarios ||--o{ reacciones : "reacciona"
 
     usuarios {
         bigint id PK
@@ -173,6 +185,13 @@ erDiagram
         bigint tamanoEnBytes "real: byte_size, NO NULO"
         timestamptz fechaDeCreacion "real: created_at, NO NULO"
     }
+    reacciones {
+        bigint id PK
+        bigint mensajeId FK "real: message_id, NO NULO"
+        bigint usuarioId FK "real: user_id, NO NULO"
+        varchar(32) emoji "real: emoji, NO NULO"
+        timestamptz fechaDeCreacion "real: created_at, NO NULO"
+    }
 ```
 
 Índices, claves únicas y restricciones (no representables en Mermaid):
@@ -192,8 +211,11 @@ erDiagram
 - Membresías (`memberships`): IDX: espacioDeTrabajoId (workspace_id)
 - Membresías (`memberships`): UK: usuarioId + espacioDeTrabajoId (user_id, workspace_id)
 - Espacios de trabajo (`workspaces`): IDX: duenoId (owner_id)
+- Reacciones (`reactions`): IDX: mensajeId (message_id)
+- Reacciones (`reactions`): IDX: usuarioId (user_id)
+- Reacciones (`reactions`): UK: mensajeId + usuarioId + emoji (message_id, user_id, emoji)
 
-**Qué cambió respecto del DER de Rails:** se eliminan las 3 tablas de Active Storage (avatar e imagen pasan a columnas `varchar(100)`); aparece `attachments`; `users` suma `last_login` (heredado); `users` y `channels` ganan índices únicos insensibles a mayúsculas; `reset_password_token` gana índice; los valores por defecto de `admin`, `role` y `kind` pasan a la BD (`db_default`); los `datetime` pasan de `timestamp` a `timestamptz`; `string` pasa de `varchar` sin límite a `varchar(255)`/`varchar(20)`.
+**Qué cambió respecto del DER de Rails:** se eliminan las 3 tablas de Active Storage (avatar e imagen pasan a columnas `varchar(100)`); aparecen `attachments` y `reactions`; `users` suma `last_login` (heredado); `users` y `channels` ganan índices únicos insensibles a mayúsculas; `reset_password_token` gana índice; los valores por defecto de `admin`, `role` y `kind` pasan a la BD (`db_default`); los `datetime` pasan de `timestamp` a `timestamptz`; `string` pasa de `varchar` sin límite a `varchar(255)`/`varchar(20)`.
 
 ## 4. Vista propuesta (PROPUESTA — nada de esto está implementado)
 
@@ -210,6 +232,8 @@ erDiagram
     canales ||--o{ mensajes : "contiene"
     usuarios ||--o{ mensajes : "envía"
     mensajes ||--o{ adjuntos : "tiene adjuntos"
+    mensajes ||--o{ reacciones : "recibe"
+    usuarios ||--o{ reacciones : "reacciona"
 
     usuarios {
         bigint id PK
@@ -281,6 +305,13 @@ erDiagram
         bigint tamanoEnBytes "real: byte_size, NO NULO"
         timestamptz fechaDeCreacion "real: created_at, NO NULO"
     }
+    reacciones {
+        bigint id PK
+        bigint mensajeId FK "real: message_id, NO NULO"
+        bigint usuarioId FK "real: user_id, NO NULO"
+        varchar(32) emoji "real: emoji, NO NULO"
+        timestamptz fechaDeCreacion "real: created_at, NO NULO"
+    }
 ```
 
 | Hallazgo | Cambio propuesto | Estado |
@@ -293,15 +324,15 @@ erDiagram
 | H9 | Definir política de borrado a nivel BD (`ON DELETE`) y de archivos huérfanos (H16). | **Requiere decisión** |
 | H10 | Quitar los índices automáticos de FK redundantes (`memberships.user_id`, `channel_memberships.user_id`) con `db_index=False`. | Propuesta |
 | H11 | Índice `(channel_id, created_at)` en `messages` (reemplaza al de `channel_id`). | Propuesta |
-| H15 | Reacciones y "última lectura" viven solo en `localStorage` del cliente. Si se persisten: `message_reactions` y `channel_reads` (definición en el informe 01). **No dibujado.** | **Requiere decisión** |
+| H15 | La "última lectura" vive solo en `localStorage` del cliente. Si se persiste: `channel_reads` (definición en el informe 01). **No dibujado.** Las reacciones ya se guardan en `reactions` (#4). | **Requiere decisión** |
 
 ## 5. Reglas de negocio que el DER no expresa
 
-- **Autorización de espacio de trabajo:** solo el dueño (`workspaces.owner_id`) edita/borra el espacio de trabajo, gestiona membresías y edita/borra canales (`workspaces/models.py:29-30`; `workspaces/views.py:27-29,100,110`; `chat/views.py:93`). `memberships.role` no interviene (H1).
+- **Autorización de espacio de trabajo:** solo el dueño (`workspaces.owner_id`) edita/borra el espacio de trabajo, gestiona membresías y edita/borra canales (`workspaces/models.py:29-30`; `workspaces/views.py:27-29,100,110`; `chat/views.py:97`). `memberships.role` no interviene (H1).
 - **Visibilidad de canales:** `Channel.objects.accessible_by(user)` = canales de sus espacios de trabajo que sean `public` o donde figure en `channel_memberships` (`chat/models.py:16-21`); la usan el listado, el detalle, los mensajes, los adjuntos y el WebSocket.
-- **Mensajes:** se leen/escriben solo en canales accesibles (`chat/views.py:113`); solo el autor borra (`chat/views.py:119`).
-- **Mensajes directos:** `direct_between` busca o crea un canal `direct` con exactamente los participantes pedidos, de forma atómica (`chat/models.py:74-102`); el otro usuario debe ser miembro del espacio de trabajo (`chat/views.py:132`).
-- **Adjuntos:** máximo `MAX_ATTACHMENTS_PER_MESSAGE` (10) de `MAX_ATTACHMENT_SIZE_MB` (10) y extensiones bloqueadas (`chat/views.py:27-39`); descarga solo por `GET /api/v1/attachments/:id` con acceso al canal (`chat/views.py:137-149`).
+- **Mensajes:** se leen/escriben solo en canales accesibles (`chat/views.py:117`); solo el autor borra (`chat/views.py:123`).
+- **Mensajes directos:** `direct_between` busca o crea un canal `direct` con exactamente los participantes pedidos, de forma atómica (`chat/models.py:74-102`); el otro usuario debe ser miembro del espacio de trabajo (`chat/views.py:136`).
+- **Adjuntos:** máximo `MAX_ATTACHMENTS_PER_MESSAGE` (10) de `MAX_ATTACHMENT_SIZE_MB` (10) y extensiones bloqueadas (`chat/views.py:31-43`); descarga solo por `GET /api/v1/attachments/:id` con acceso al canal (`chat/views.py:141-153`).
 - **Invitaciones:** `POST /join/:token` crea la membresía `member` (`workspaces/views.py:88-91`).
 - **Back-office (Django Admin):** acceso solo para `users.admin = true`; permite crear membresías con cualquier rol y espacios de trabajo sin membresía `owner` ni canal `general` (`workspaces/admin.py`) — ver H1.
 

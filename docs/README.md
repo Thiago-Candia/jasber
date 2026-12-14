@@ -17,7 +17,7 @@ Documentos de análisis del backend Django, verificados contra las migraciones y
 |---|---|
 | [01-auditoria-modelos.md](01-auditoria-modelos.md) | Auditoría de modelos contra la base de datos: relaciones, validaciones frente a restricciones de la BD y hallazgos vigentes. |
 | [02-der.md](02-der.md) | Diagrama entidad-relación: vista lógica, cardinalidades con evidencia, vista física y propuesta to-be. |
-| [03-diccionario-datos.md](03-diccionario-datos.md) | Diccionario de datos de cada tabla: usuarios, espacios de trabajo, membresías, canales, membresías de canal, mensajes y adjuntos. Los nombres van en español (atributos en lowerCamelCase) y, entre paréntesis, el nombre real de la base (`users`, `workspaces`, `memberships`, `channels`, `channel_memberships`, `messages` y `attachments`). |
+| [03-diccionario-datos.md](03-diccionario-datos.md) | Diccionario de datos de cada tabla: usuarios, espacios de trabajo, membresías, canales, membresías de canal, mensajes, adjuntos y reacciones. Los nombres van en español (atributos en lowerCamelCase) y, entre paréntesis, el nombre real de la base (`users`, `workspaces`, `memberships`, `channels`, `channel_memberships`, `messages`, `attachments` y `reactions`). |
 | [04-modulos-sistema.md](04-modulos-sistema.md) | Módulos del sistema (autenticación, perfil, workspaces, membresías, canales, mensajes, directos y back-office) con sus endpoints y reglas. |
 | [jasber-der.drawio](jasber-der.drawio) | Versión editable del DER en draw.io (vista lógica, física y to-be). |
 | [esquema-django.json](esquema-django.json) | Esquema de la base generado desde las migraciones: tablas, columnas y línea del modelo de cada una. Es la fuente del DER y del diccionario de datos. |

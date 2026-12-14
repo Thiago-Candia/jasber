@@ -14,7 +14,7 @@
 | M4. Workspaces | Verde | `workspaces` | `users` |
 | M5. Membresías e invitaciones | Verde | `memberships` | `users`, `workspaces` |
 | M6. Canales | Naranja | `channels`, `channel_memberships` | `workspaces`, `users`, `memberships` |
-| M7. Mensajes y adjuntos | Amarillo | `messages`, `attachments` | `channels`, `users`, `channel_memberships` |
+| M7. Mensajes y adjuntos | Amarillo | `messages`, `attachments`, `reactions` | `channels`, `users`, `channel_memberships` |
 | M8. Mensajes directos | Naranja | (`channels` con `kind='direct'`) | `channels`, `channel_memberships`, `messages`, `memberships` |
 | M9. Tiempo real (WebSocket) | — | `presence_connections` | `channels`, `channel_memberships`, `memberships`, `users` |
 | M10. Back-office (Django Admin) | — | — | todas |
@@ -105,11 +105,11 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 
 | Método y ruta | Vista | Quién puede |
 |---|---|---|
-| `GET /workspaces/:id/channels` | `chat/views.py:68-74` | Miembros; solo canales accesibles y no `direct` (`accessible_by`) |
-| `POST /workspaces/:id/channels` | `:76-84` | Miembros. `kind` = `public` (defecto) o `private` (`CREATABLE_KINDS`, `:20`); agrega al creador a `channel_memberships` |
-| `GET /channels/:id` | `:87-91` | Quien pase `accessible_by` |
-| `PATCH`/`PUT /channels/:id` | `:103-108` | Solo el dueño del workspace (`:93`) |
-| `DELETE /channels/:id` | `:96-101` | Solo el dueño del workspace; cascada a participaciones, mensajes y adjuntos; avisa por WebSocket |
+| `GET /workspaces/:id/channels` | `chat/views.py:72-78` | Miembros; solo canales accesibles y no `direct` (`accessible_by`) |
+| `POST /workspaces/:id/channels` | `:80-88` | Miembros. `kind` = `public` (defecto) o `private` (`CREATABLE_KINDS`, `:20`); agrega al creador a `channel_memberships` |
+| `GET /channels/:id` | `:91-95` | Quien pase `accessible_by` |
+| `PATCH`/`PUT /channels/:id` | `:107-112` | Solo el dueño del workspace (`:97`) |
+| `DELETE /channels/:id` | `:100-105` | Solo el dueño del workspace; cascada a participaciones, mensajes y adjuntos; avisa por WebSocket |
 
 - **Regla de acceso:** `Channel.objects.accessible_by(user)` = canales de los workspaces del usuario que sean `public` **o** donde figure en `channel_memberships` (`chat/models.py:16-21`).
 - **Frontend:** `ChannelScreen` (`/workspace/:workspace_id/channel/:channel_id`), `CreateChannelModal`, `WorkspaceSidebar`, `channel.service.js` (`getByWorkspace`, `create`; el cliente envía solo `name`, por lo que crea canales públicos).
@@ -117,28 +117,30 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 
 ## M7. Mensajes y adjuntos
 
-- **Propósito:** leer y publicar mensajes en un canal, con archivos adjuntos opcionales.
-- **Tablas:** `messages` (`channel_id`, `user_id`, `body`), `attachments` (`message_id`, `file`, `filename`, `content_type`, `byte_size`).
+- **Propósito:** leer y publicar mensajes en un canal, con archivos adjuntos opcionales, y reaccionar a ellos con emojis.
+- **Tablas:** `messages` (`channel_id`, `user_id`, `body`), `attachments` (`message_id`, `file`, `filename`, `content_type`, `byte_size`), `reactions` (`message_id`, `user_id`, `emoji`).
 - **Endpoints:**
 
 | Método y ruta | Vista | Quién puede |
 |---|---|---|
-| `GET /channels/:id/messages` | `chat/views.py:111-114` → `_channel_messages_response` (`:42-44`) | Quien acceda al canal; orden `created_at, id` |
-| `POST /channels/:id/messages` | `:46-65` | Idem. Acepta `body` y `files` (multipart); mensaje con solo adjuntos permitido |
-| `DELETE /messages/:id` | `:117-126` | Solo el autor (`request.user.messages`); borra los archivos después del commit |
-| `GET /attachments/:id` | `:137-149` | Descarga autenticada: solo si el canal del mensaje es accesible; `Content-Disposition: attachment` |
+| `GET /channels/:id/messages` | `chat/views.py:115-118` → `_channel_messages_response` (`:46-48`) | Quien acceda al canal; orden `created_at, id` |
+| `POST /channels/:id/messages` | `:50-69` | Idem. Acepta `body` y `files` (multipart); mensaje con solo adjuntos permitido |
+| `DELETE /messages/:id` | `:121-130` | Solo el autor (`request.user.messages`); borra los archivos después del commit |
+| `GET /attachments/:id` | `:141-153` | Descarga autenticada: solo si el canal del mensaje es accesible; `Content-Disposition: attachment` |
+| `POST /messages/:id/reactions` | `:169-183` | Quien acceda al canal del mensaje (`_accessible_message`, `:157-159`). Agrega la reacción propia con `emoji`; idempotente (`get_or_create`) |
+| `DELETE /messages/:id/reactions?emoji=` | `:169-183` | Idem. Quita la reacción propia; idempotente |
 
-- **Límites (solo en la vista):** 10 adjuntos por mensaje, 10 MB cada uno, extensiones ejecutables bloqueadas (`chat/views.py:27-39`; `MAX_ATTACHMENT_SIZE_MB`, `MAX_ATTACHMENTS_PER_MESSAGE`, `BLOCKED_ATTACHMENT_EXTENSIONS`).
+- **Límites (solo en la vista):** 10 adjuntos por mensaje, 10 MB cada uno, extensiones ejecutables bloqueadas (`chat/views.py:31-43`; `MAX_ATTACHMENT_SIZE_MB`, `MAX_ATTACHMENTS_PER_MESSAGE`, `BLOCKED_ATTACHMENT_EXTENSIONS`).
 - **Almacenamiento:** `PrivateFileSystemStorage` (`chat/models.py:144-158`): fuera de `/media/`, sin URL pública.
-- **Frontend:** `Conversation`, `MessageList`, `Message`, `MessageComposer`, `channel.service.js` (`getMessages`, `sendMessage` con `body`), `message.service.js` (`remove`: borrar mensajes propios).
-- **Observaciones:** **el cliente aún no envía ni muestra adjuntos**. Los mensajes no se editan. Reacciones, "mensajes nuevos" (última lectura), presencia e indicador de escritura existen en la interfaz (`MessageReactions`, `UnreadBadge`, `PresenceDot`, `TypingIndicator`) **sin tablas ni endpoints**: se guardan en `localStorage` (H15). Archivos huérfanos al borrar en cascada (H16).
+- **Frontend:** `Conversation`, `MessageList`, `Message`, `MessageComposer`, `channel.service.js` (`getMessages`, `sendMessage` con `body`), `message.service.js` (`remove`: borrar mensajes propios), `reaction.service.js` (`add`, `remove`) con `useReactions`.
+- **Observaciones:** **el cliente aún no envía ni muestra adjuntos**. Los mensajes no se editan. "Mensajes nuevos" (última lectura), presencia e indicador de escritura existen en la interfaz (`UnreadBadge`, `PresenceDot`, `TypingIndicator`) **sin tablas ni endpoints**: se guardan en `localStorage` (H15). Las reacciones ya se guardan en `reactions` (#4). Archivos huérfanos al borrar en cascada (H16).
 
 ## M8. Mensajes directos
 
 - **Propósito:** conversación privada entre dos miembros del mismo workspace.
 - **Tablas:** un canal `kind='direct'` sin nombre, con 2 filas en `channel_memberships` (1 si es consigo mismo), más `messages` y `attachments`.
-- **Endpoints:** `GET` y `POST /workspaces/:id/direct_messages/:user_id` (`chat/views.py:129-134`; reutilizan la misma lógica de mensajes que M7).
-- **Reglas:** el destinatario debe ser miembro del workspace (`:132`); `Channel.direct_between` busca o crea el canal de forma atómica y reutiliza el chat consigo mismo (`chat/models.py:74-102`).
+- **Endpoints:** `GET` y `POST /workspaces/:id/direct_messages/:user_id` (`chat/views.py:133-138`; reutilizan la misma lógica de mensajes que M7).
+- **Reglas:** el destinatario debe ser miembro del workspace (`:136`); `Channel.direct_between` busca o crea el canal de forma atómica y reutiliza el chat consigo mismo (`chat/models.py:74-102`).
 - **Frontend:** `DirectMessageScreen` (`/workspace/:workspace_id/dm/:user_id`), `directMessage.service.js`.
 
 ## M9. Tiempo real (WebSocket)
@@ -146,7 +148,7 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 - **Propósito:** entregar mensajes nuevos y borrados sin recargar, y mostrar quién está en línea.
 - **Persistencia:** los eventos viajan por Django Channels (`CHANNEL_LAYERS`: Redis en producción, memoria si no hay `REDIS_URL`). Solo la presencia persiste: un registro por socket de workspace abierto en `presence_connections` (`chat/presence.py`).
 - **Endpoints:** `ws(s)://<host>/ws/channels/<id>/?token=<jwt>`, `ws(s)://<host>/ws/workspaces/<id>/direct_messages/<user_id>/?token=<jwt>` y `ws(s)://<host>/ws/workspaces/<id>/?token=<jwt>` (`chat/routing.py`, `chat/consumers.py`). Cierran con `4401` (token ausente, inválido o vencido) o `4404` (canal o workspace inexistente o no accesible). `GET /workspaces/:id/presence` da el estado inicial de los miembros (`workspaces/views.py`, `presence_list`).
-- **Eventos al cliente:** `message.created`, `message.deleted` y `presence.changed`, además de avisos de canal borrado y cambio de acceso (`chat/realtime.py`). Los de mensajes se emiten después del commit desde las vistas REST; los de presencia, al abrirse el primer socket de workspace de una persona o cerrarse el último.
+- **Eventos al cliente:** `message.created`, `message.deleted`, `reactions.updated` y `presence.changed`, además de avisos de canal borrado y cambio de acceso (`chat/realtime.py`). Los de mensajes se emiten después del commit desde las vistas REST; los de presencia, al abrirse el primer socket de workspace de una persona o cerrarse el último.
 - **Reglas:** el acceso se revalida: se corta si al usuario lo quitan del workspace, se borra el workspace o el canal, o vence el JWT (`chat/consumers.py`; ver [server/tiempo-real.md](server/tiempo-real.md#códigos-de-cierre)).
 - **Frontend:** `services/realtime.js`, que usan `useMessages` (conversación abierta) y `usePresence` (presencia del workspace, con `presence.service.js`).
 
@@ -162,7 +164,7 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 | `WorkspaceAdmin` (`workspaces/admin.py:20`) | CRUD con membresías y canales en línea | `workspaces`, `memberships`, `channels` |
 | `MembershipAdmin` (`workspaces/admin.py:29`) | CRUD de membresías (`role` libre) | `memberships` |
 | `ChannelAdmin` (`chat/admin.py:12`) | CRUD con participantes en línea; `kind` editable | `channels`, `channel_memberships` |
-| `MessageAdmin` (`chat/admin.py:29`) | Listado, detalle y borrado; adjuntos en línea | `messages`, `attachments` |
+| `MessageAdmin` (`chat/admin.py:37`) | Listado, detalle y borrado; adjuntos y reacciones en línea (solo lectura) | `messages`, `attachments`, `reactions` |
 | Dashboard (`core/admin_site.py`) | Contadores de usuarios, workspaces y mensajes | `users`, `workspaces`, `messages` |
 
 - **Observaciones:** puede dejar datos inconsistentes con la API (H1, H7).
@@ -181,7 +183,7 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 | Autenticación API | `core/authentication.py` + `core/tokens.py` (JWT en `Authorization: Bearer`) |
 | CORS | `django-cors-headers`: `http://localhost:5173` + `FRONTEND_URL`, solo `/api/*` (`config/settings.py:40-41`) |
 | Errores | `core/exceptions.py`: `404` "Recurso no encontrado", `403`, `422` con `{ "errors": [...] }`; textos en `core/validation.py` |
-| Serializadores | `core/serialization.py` (`serialize_user`, `serialize_workspace`, `serialize_channel`, `serialize_message`) |
+| Serializadores | `core/serialization.py` (`serialize_user`, `serialize_workspace`, `serialize_channel`, `serialize_message`, `serialize_reactions`) |
 | Límite de tamaño de petición | `RequestSizeLimitMiddleware` (`core/middleware.py`) |
 | Salud | `GET /up` |
 | Datos de prueba | `python manage.py seed` (`core/management/commands/seed.py`) |
@@ -197,6 +199,7 @@ Todas las rutas de la API cuelgan de `/api/v1/` (`config/urls.py`) y, salvo las 
 | `GET/POST workspaces/:id/channels` (solo `name`), `GET/POST channels/:id/messages` (solo `body`) | Sí |
 | `GET/POST workspaces/:id/direct_messages/:user_id` | Sí |
 | `DELETE messages/:id` | Sí |
+| `POST/DELETE messages/:id/reactions` | Sí |
 | `GET/PATCH/DELETE workspaces/:id`, `workspaces/:id/memberships` (3 operaciones) | No |
 | `GET/PATCH/DELETE channels/:id` | No |
 | `GET attachments/:id` y el campo `files` de `POST …/messages` | No |

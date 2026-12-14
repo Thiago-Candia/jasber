@@ -61,7 +61,7 @@ Rutas relativas a `server/apps/`. Todas las FK: `bigint NOT NULL`, índice autom
 | `ChannelMembership` único `(user, channel)` | `chat/models.py:113-117` | UNIQUE | ✔ |
 | `Message`: texto **o** adjuntos | `chat/models.py:137-141` | `body NOT NULL` (admite `''`) | ✘ — **H19** |
 | `Attachment.byte_size ≥ 0` | `chat/models.py:166` | `CHECK (byte_size >= 0)` | ✔ |
-| Adjuntos: máx. 10 por mensaje, 10 MB, extensiones bloqueadas | `chat/views.py:27-39` | No | ✔ (regla de aplicación) |
+| Adjuntos: máx. 10 por mensaje, 10 MB, extensiones bloqueadas | `chat/views.py:31-43` | No | ✔ (regla de aplicación) |
 
 Cobertura de tests de modelo: `tests/test_models.py` cubre `User`, `Workspace`, `Channel` (incluye `direct_between` y `accessible_by`) y `Message`; **no hay tests directos de `Membership` ni `ChannelMembership`** (sí indirectos en `test_workspaces.py` y `test_channels.py`).
 
@@ -74,22 +74,22 @@ Cobertura de tests de modelo: `tests/test_models.py` cubre `User`, `Workspace`, 
 | H3 | Dominios sin `CHECK`; `channels.name` nullable | **Persiste** | `choices` y `validate()` no crean restricciones en la BD |
 | H4 | Token de recuperación sin índice y en texto plano | **Parcial**: ya tiene índice (`accounts/models.py:40`); sigue en texto plano | `accounts/views.py:92` |
 | H5 | `invite_token` nullable | **Persiste** (impacto menor: la BD nace sin filas previas) | `workspaces/models.py:16` (`null=True`) |
-| H6 | `channel_memberships` ambigua en canales públicos | **Persiste** | `chat/views.py:83` (se registra al creador de públicos y privados) |
+| H6 | `channel_memberships` ambigua en canales públicos | **Persiste** | `chat/views.py:87` (se registra al creador de públicos y privados) |
 | H7 | Integridad entre niveles no garantizada | **Persiste** | `chat/models.py:105-120` sin validación; `chat/admin.py:6-11` permite cualquier usuario |
 | H8 | `direct_between` no atómico y duplicaba el chat consigo mismo | ✅ **Resuelto** | `transaction.atomic` + `select_for_update` (`chat/models.py:79-80`); exige exactamente esos participantes (`:85-92`); tests `tests/test_models.py:73,79` |
 | H9 | FKs sin `ON DELETE`; la cascada la hace la aplicación | **Persiste** | `on_delete=CASCADE` es del ORM; `User` borra workspaces propios (`workspaces/models.py:15`) y mensajes (`chat/models.py:125`) |
 | H10 | Índices redundantes | **Persiste** | Índice automático de FK sobre `memberships.user_id` y `channel_memberships.user_id` además de los UNIQUE compuestos |
-| H11 | Falta índice `(channel_id, created_at)` | **Persiste** | `_messages_of` ordena por `created_at, id` (`chat/views.py:23-24`) |
+| H11 | Falta índice `(channel_id, created_at)` | **Persiste** | `_messages_of` ordena por `created_at, id` (`chat/views.py:23-28`) |
 | H12 | Sin adjuntos en mensajes | ✅ **Resuelto** | Tabla `attachments` (`chat/models.py:161-174`) |
-| H13 | Listado de canales exponía los privados | ✅ **Resuelto** | `chat/views.py:73` usa `accessible_by`; documentado en [server/api.md](server/api.md#reglas-de-acceso) |
+| H13 | Listado de canales exponía los privados | ✅ **Resuelto** | `chat/views.py:77` usa `accessible_by`; documentado en [server/api.md](server/api.md#reglas-de-acceso) |
 | H14 | Autenticación sin estado | **Persiste** | `accounts/views.py:58-62` (logout no persiste) |
-| H15 | Reacciones y última lectura solo en el navegador | **Persiste** | `client/src/services/reaction.service.js`; ni `routes` ni modelos las contemplan |
+| H15 | Reacciones y última lectura solo en el navegador | **Parcial** | Reacciones resueltas en #4: tabla `reactions` (`chat/models.py:191-218`) y `POST`/`DELETE /messages/:id/reactions`. La última lectura sigue en `client/src/utils/lastSeen.js` |
 
 ## 5. Hallazgos vigentes
 
 ### H1 — Dueño duplicado y roles sin efecto · **Alta**
 
-- **Qué pasa:** el dueño está en `workspaces.owner_id` y también en `memberships.role = 'owner'`, sin restricción que los sincronice. La autorización usa **solo** `owner_id` (`Workspace.owned_by`, `workspaces/models.py:29-30`; `require_owner`, `workspaces/views.py:27-29`; canales, `chat/views.py:93`). `role` **no se lee en ninguna vista**; `admin` nunca se asigna.
+- **Qué pasa:** el dueño está en `workspaces.owner_id` y también en `memberships.role = 'owner'`, sin restricción que los sincronice. La autorización usa **solo** `owner_id` (`Workspace.owned_by`, `workspaces/models.py:29-30`; `require_owner`, `workspaces/views.py:27-29`; canales, `chat/views.py:97`). `role` **no se lee en ninguna vista**; `admin` nunca se asigna.
 - **Agravante en el Admin:** `WorkspaceAdmin` permite crear un workspace eligiendo el dueño y cargar membresías a mano (`workspaces/admin.py:20-26`), y `MembershipAdmin` acepta cualquier `role` (`:29-33`). La API, en cambio, crea siempre membresía `owner` y canal `general` en una transacción (`workspaces/views.py:53-56`). Un dueño sin membresía no puede abrir su workspace por la API (`workspaces_for`, `workspaces/views.py:18-20`).
 - **Propuesta (requiere decisión):** (a) `role` gobierna los permisos y `owner_id` queda como dato de auditoría con restricción de sincronía; o (b) se elimina `owner` de los roles y manda `owner_id`. En ambos casos, que el Admin use la misma lógica de alta que la API.
 
@@ -116,12 +116,12 @@ models.CheckConstraint(condition=Q(kind="direct") | Q(name__isnull=False), name=
 
 ### H6 — Semántica ambigua de `channel_memberships` en canales públicos · **Media**
 
-- El acceso a canales `public` es implícito (todo miembro del workspace, `chat/models.py:16-21`), pero `chat/views.py:83` igual registra al creador. En `private`/`direct` la fila es obligatoria. La misma tabla significa "participa" o "tiene acceso" según `kind`.
+- El acceso a canales `public` es implícito (todo miembro del workspace, `chat/models.py:16-21`), pero `chat/views.py:87` igual registra al creador. En `private`/`direct` la fila es obligatoria. La misma tabla significa "participa" o "tiene acceso" según `kind`.
 - **Propuesta:** documentar la regla (hecho en el DER) y decidir si en públicos se registra siempre o nunca.
 
 ### H7 — Integridad entre niveles no garantizada · **Media**
 
-- Nada impide un `ChannelMembership` de un usuario que no es miembro del workspace del canal (`chat/models.py:105-120`); `ChannelMembershipInline` del Admin ofrece cualquier usuario (`chat/admin.py:6-11`). Tampoco se verifica que el autor de un mensaje pertenezca al canal más allá de la vista (`chat/views.py:113`).
+- Nada impide un `ChannelMembership` de un usuario que no es miembro del workspace del canal (`chat/models.py:105-120`); `ChannelMembershipInline` del Admin ofrece cualquier usuario (`chat/admin.py:6-11`). Tampoco se verifica que el autor de un mensaje pertenezca al canal más allá de la vista (`chat/views.py:117`).
 - **Propuesta:** validación en el modelo; FK compuesta solo si se justifica.
 
 ### H9 — FKs sin `ON DELETE`; cascada en el ORM · **Media**
@@ -135,7 +135,7 @@ models.CheckConstraint(condition=Q(kind="direct") | Q(name__isnull=False), name=
 
 ### H11 — Falta índice para el listado de mensajes · **Baja**
 
-- El listado hace `WHERE channel_id = ? ORDER BY created_at, id` (`chat/views.py:23-24`) y solo existe el índice por `channel_id`. Propuesta: `Index(fields=["channel", "created_at"])`.
+- El listado hace `WHERE channel_id = ? ORDER BY created_at, id` (`chat/views.py:23-28`) y solo existe el índice por `channel_id`. Propuesta: `Index(fields=["channel", "created_at"])`.
 
 ### H14 — Autenticación sin estado · **Info**
 
@@ -143,12 +143,13 @@ models.CheckConstraint(condition=Q(kind="direct") | Q(name__isnull=False), name=
 
 ### H15 — Funciones del cliente sin soporte en la BD · **Info**
 
-- **Reacciones** y **marca de última lectura** se guardan en `localStorage` (`client/src/services/reaction.service.js`, `client/src/utils/lastSeen.js`); el backend no tiene tablas ni endpoints. Hay además componentes de presencia, "escribiendo" y no leídos sin soporte de servidor. Las reacciones y lecturas no se comparten entre usuarios ni dispositivos.
-- **Si se persisten** (no dibujado en el DER to-be): `message_reactions (message_id FK, user_id FK, emoji, UNIQUE(message_id, user_id, emoji))` y `channel_reads (user_id FK, channel_id FK, last_read_at, UNIQUE(user_id, channel_id))`.
+- La **marca de última lectura** se guarda en `localStorage` (`client/src/utils/lastSeen.js`); el backend no tiene tabla ni endpoint. Hay además componentes de "escribiendo" y no leídos sin soporte de servidor. Las lecturas no se comparten entre usuarios ni dispositivos.
+- Las **reacciones** se persisten desde #4 en `reactions (message_id FK, user_id FK, emoji, UNIQUE(message_id, user_id, emoji))`, como proponía este informe.
+- **Si se persiste la lectura** (no dibujado en el DER to-be): `channel_reads (user_id FK, channel_id FK, last_read_at, UNIQUE(user_id, channel_id))`.
 
 ### H16 — Archivos huérfanos al borrar en cascada · **Media** · (nuevo)
 
-- **Qué pasa:** al borrar filas, Django **no** borra los archivos. Solo se limpian a mano en `DELETE /messages/:id` (`chat/views.py:121-125`) y al reemplazar o quitar avatar/imagen (`accounts/views.py:75-76`, `workspaces/views.py:39-40`). Borrar un canal (`chat/views.py:99`), un workspace (`workspaces/views.py:72`) o un usuario (Admin) elimina las filas de `messages`/`attachments` por cascada, pero los archivos quedan en `PRIVATE_MEDIA_ROOT` y `MEDIA_ROOT`: sin fila que los referencie, inalcanzables y **sin poder borrarse desde la aplicación**. No hay señales `post_delete` en el código (`grep` sobre `server/apps`).
+- **Qué pasa:** al borrar filas, Django **no** borra los archivos. Solo se limpian a mano en `DELETE /messages/:id` (`chat/views.py:125-129`) y al reemplazar o quitar avatar/imagen (`accounts/views.py:75-76`, `workspaces/views.py:39-40`). Borrar un canal (`chat/views.py:103`), un workspace (`workspaces/views.py:72`) o un usuario (Admin) elimina las filas de `messages`/`attachments` por cascada, pero los archivos quedan en `PRIVATE_MEDIA_ROOT` y `MEDIA_ROOT`: sin fila que los referencie, inalcanzables y **sin poder borrarse desde la aplicación**. No hay señales `post_delete` en el código (`grep` sobre `server/apps`).
 - **Propuesta:** `post_delete` sobre `Attachment`, `User.avatar` y `Workspace.image` (con `transaction.on_commit`, como ya hace `message_detail`), o una tarea periódica de limpieza. Relevante porque los adjuntos son privados.
 
 ### H17 — `users.last_login` heredado sin uso · **Info** · (nuevo)
@@ -171,10 +172,10 @@ models.CheckConstraint(condition=Q(kind="direct") | Q(name__isnull=False), name=
 
 - Las 9 FKs del esquema tienen su campo `ForeignKey` y viceversa; `makemigrations --check` no detecta diferencias.
 - Las dos N:M tienen UNIQUE compuesto que respalda la validación de unicidad.
-- `accessible_by` se usa de forma consistente en listado, detalle, mensajes, adjuntos y WebSocket (`chat/views.py:73,89,113,139`; `chat/consumers.py`).
+- `accessible_by` se usa de forma consistente en listado, detalle, mensajes, adjuntos y WebSocket (`chat/views.py:77,89,113,139`; `chat/consumers.py`).
 - La creación de un workspace es atómica: workspace + membresía `owner` + canal `general` (`workspaces/views.py:53-56`).
 - `direct_between` es atómico y reutiliza el chat consigo mismo (H8).
-- Los adjuntos no tienen URL pública: se sirven solo por una vista autenticada (`chat/views.py:137-149`).
+- Los adjuntos no tienen URL pública: se sirven solo por una vista autenticada (`chat/views.py:141-153`).
 
 ## 7. Decisiones que necesitan al equipo
 
@@ -183,4 +184,4 @@ models.CheckConstraint(condition=Q(kind="direct") | Q(name__isnull=False), name=
 | D1 | Fuente de verdad del dueño (H1) | (a) `role` manda; (b) `owner_id` manda y se quita `owner` de los roles | (b): es lo que ya usa todo el código; menor cambio |
 | D2 | Política de borrado de usuario y de archivos (H9, H16) | Cascada total / conservar mensajes anonimizados; limpiar archivos con señales | Definirla antes de la entrega del TFI; los adjuntos privados no deberían quedar huérfanos |
 | D3 | Semántica de `channel_memberships` en públicos (H6) | Siempre / nunca registrar | Nunca registrar en públicos (acceso implícito); usar la tabla solo para `private` y `direct` |
-| D4 | Persistir reacciones y lecturas (H15) | Mantener `localStorage` / crear tablas | Depende del alcance del TFI |
+| D4 | Persistir lecturas (H15) | Mantener `localStorage` / crear tabla | Depende del alcance del TFI. Las reacciones ya se persisten (#4) |

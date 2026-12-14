@@ -5,6 +5,7 @@
   "chat.0001_initial",
   "chat.0002_db_defaults",
   "chat.0003_presence_connections",
+  "chat.0004_reactions",
   "workspaces.0001_initial",
   "workspaces.0002_db_defaults"
  ],
@@ -1107,6 +1108,125 @@
    "constraints": [],
    "m2m": [],
    "ordering": [
+    "id"
+   ]
+  },
+  "reactions": {
+   "app": "chat",
+   "model": "Reaction",
+   "model_line": 191,
+   "columns": [
+    {
+     "field": "id",
+     "name": "id",
+     "django_field": "BigAutoField",
+     "pg_type": "bigint",
+     "null": false,
+     "pk": true,
+     "unique": false,
+     "index": false,
+     "db_default": null,
+     "check": null,
+     "model_line": null,
+     "fk": null,
+     "choices": null,
+     "max_length": null,
+     "verbose": "ID"
+    },
+    {
+     "field": "emoji",
+     "name": "emoji",
+     "django_field": "CharField",
+     "pg_type": "varchar(32)",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": false,
+     "db_default": null,
+     "check": null,
+     "model_line": 196,
+     "fk": null,
+     "choices": null,
+     "max_length": 32,
+     "verbose": "emoji"
+    },
+    {
+     "field": "created_at",
+     "name": "created_at",
+     "django_field": "DateTimeField",
+     "pg_type": "timestamp with time zone",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": false,
+     "db_default": null,
+     "check": null,
+     "model_line": 197,
+     "fk": null,
+     "choices": null,
+     "max_length": null,
+     "verbose": "created at"
+    },
+    {
+     "field": "message",
+     "name": "message_id",
+     "django_field": "ForeignKey",
+     "pg_type": "bigint",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": true,
+     "db_default": null,
+     "check": null,
+     "model_line": 194,
+     "fk": {
+      "table": "messages",
+      "column": "id",
+      "on_delete": "CASCADE",
+      "related_name": "reactions"
+     },
+     "choices": null,
+     "max_length": null,
+     "verbose": "message"
+    },
+    {
+     "field": "user",
+     "name": "user_id",
+     "django_field": "ForeignKey",
+     "pg_type": "bigint",
+     "null": false,
+     "pk": false,
+     "unique": false,
+     "index": true,
+     "db_default": null,
+     "check": null,
+     "model_line": 195,
+     "fk": {
+      "table": "users",
+      "column": "id",
+      "on_delete": "CASCADE",
+      "related_name": "reactions"
+     },
+     "choices": null,
+     "max_length": null,
+     "verbose": "user"
+    }
+   ],
+   "constraints": [
+    {
+     "name": "reactions_unique_per_message_user_emoji",
+     "fields": [
+      "message_id",
+      "user_id",
+      "emoji"
+     ],
+     "expressions": [],
+     "condition": null
+    }
+   ],
+   "m2m": [],
+   "ordering": [
+    "created_at",
     "id"
    ]
   }

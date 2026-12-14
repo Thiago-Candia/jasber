@@ -40,11 +40,12 @@ Eventos que envía el servidor:
 ```json
 {"event": "message.created", "message": { "...": "mismo JSON que la API REST" }}
 {"event": "message.deleted", "message_id": 123}
+{"event": "reactions.updated", "message_id": 123, "reactions": [{"emoji": "👍", "user_ids": [1, 2]}]}
 {"event": "presence.changed", "user_id": 7, "status": "online"}
 {"event": "message.notified", "channel": {"id": 3, "kind": "public", "name": "general"}, "message": { "...": "mismo JSON que la API REST" }}
 ```
 
-`presence.changed` y `message.notified` solo llegan por el socket del workspace; `message.created` y `message.deleted` solo por los sockets de canal y de directo.
+`presence.changed` y `message.notified` solo llegan por el socket del workspace; `message.created`, `message.deleted` y `reactions.updated` solo por los sockets de canal y de directo.
 
 ## Consumers (`apps/chat/consumers.py`)
 
@@ -61,7 +62,7 @@ Eventos que envía el servidor:
 
 | Grupo | Quiénes | Para qué |
 |---|---|---|
-| `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes y canal borrado. |
+| `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes, reacciones y canal borrado. |
 | `workspace_<id>` | Sockets del workspace abiertos por sus miembros | Avisos de presencia (`broadcast_presence_changed`) y de mensajes en canales públicos (`broadcast_message_notified`). |
 | `workspace_<id>_user_<user_id>` | Sockets del workspace de una persona | Avisos de mensajes en canales privados y directos dirigidos a ella (`broadcast_message_notified`). |
 | `user_<id>` | Sockets de un usuario | Revocar el acceso al instante cuando lo quitan de un workspace o se borra el workspace (`broadcast_access_changed` pide a esos sockets que vuelvan a verificar su acceso). |
@@ -78,6 +79,14 @@ Al crear un mensaje, además de `message.created` en `channel_<id>`, `broadcast_
 - `channel.kind` permite al cliente distinguir directos: en un directo la conversación es la de `message.sender`. `channel.name` es `null` en los directos.
 - No se guarda nada: los no leídos persistentes quedan para #7.
 - Borrar el mensaje no retira el aviso: `message.deleted` solo viaja por el socket de la conversación, así que el contador, el toast y la notificación del sistema que ya se mostraron quedan.
+
+## Reacciones
+
+`POST` y `DELETE /api/v1/messages/:id/reactions` emiten `reactions.updated` en `channel_<id>` (`broadcast_reactions_updated`), después del commit, solo si la reacción cambió.
+
+- El evento lleva todas las reacciones del mensaje como quedaron, no la diferencia. El cliente reemplaza las que tenía, así que recibir el mismo evento dos veces, o el de su propia reacción, no la duplica.
+- Lo recibe también quien reaccionó: con varias pestañas abiertas, todas se actualizan.
+- No llega por el socket del workspace: las reacciones no generan avisos ni cambian los no leídos.
 
 ## Presencia
 

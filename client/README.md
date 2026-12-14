@@ -271,7 +271,7 @@ Reglas que sigue el código para que todo se vea igual.
 Comportamientos actuales que conviene conocer. Están confirmados en el código y en la API.
 
 - **Tiempo real solo en la conversación abierta**: los mensajes nuevos y borrados llegan al instante por WebSocket (`src/services/realtime.js`, consumido por `useMessages`), pero solo para la conversación que estás viendo. La presencia (en línea / ausente) y los avisos de mensajes nuevos de otras conversaciones sí llegan en vivo para todo el espacio de trabajo, por un socket aparte; los contadores de no leídos y el orden por actividad viven en memoria y se pierden al recargar. "Escribiendo…" está construido como componente (`TypingIndicator`) pero no se muestra: la API todavía no informa ese evento.
-- **Reacciones solo locales**: la API no tiene reacciones, así que se guardan en el navegador de cada persona (`localStorage`, vía `reactionService`) y nadie más las ve.
+- **Reacciones compartidas**: se guardan en el servidor y las ve toda persona con acceso a la conversación; los cambios llegan en vivo a la conversación abierta. Las que se habían guardado en el navegador con versiones anteriores (`localStorage`) no se migran.
 - **Responder es una cita**: no hay hilos. Al responder, el mensaje se manda con su primera línea como `> Nombre: texto citado` y se muestra como cita.
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
 - **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
