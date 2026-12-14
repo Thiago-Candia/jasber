@@ -43,6 +43,26 @@ describe("openRealtime", () => {
     expect(onEvent).not.toHaveBeenCalled();
   });
 
+  it("manda mensajes al servidor solo con el socket abierto", () => {
+    const { send, close } = openRealtime("/ws/channels/7/");
+
+    expect(send({ type: "typing", typing: true })).toBe(false);
+
+    FakeWebSocket.last.open();
+    expect(send({ type: "typing", typing: true })).toBe(true);
+
+    FakeWebSocket.last.drop();
+    expect(send({ type: "typing", typing: false })).toBe(false);
+
+    vi.advanceTimersByTime(1000);
+    FakeWebSocket.last.open();
+    close();
+    expect(send({ type: "typing", typing: false })).toBe(false);
+
+    expect(FakeWebSocket.instances[0].sent).toEqual([{ type: "typing", typing: true }]);
+    expect(FakeWebSocket.instances[1].sent).toEqual([]);
+  });
+
   it("si se cae la conexión reintenta sola, cada vez más espaciado", () => {
     const onStatus = vi.fn();
     openRealtime("/ws/channels/7/", { onStatus });
@@ -104,7 +124,7 @@ describe("openRealtime", () => {
 
   it("al cortar la conexión cierra el socket y deja de reintentar", () => {
     const onStatus = vi.fn();
-    const close = openRealtime("/ws/channels/7/", { onStatus });
+    const { close } = openRealtime("/ws/channels/7/", { onStatus });
     FakeWebSocket.last.open();
 
     close();

@@ -841,13 +841,48 @@ describe("Conversation", () => {
     });
   });
 
-  it("muestra quién está escribiendo cuando se le informa", async () => {
-    renderConversation({
-      loadMessages: () => Promise.resolve([]),
-      sendMessage: vi.fn(),
-      typingNames: ["Ana"]
+  describe("está escribiendo", () => {
+    const realtimePath = "/ws/channels/1/";
+    const typing = (user, value = true) => ({ event: "typing.changed", user_id: user.id, name: user.name, typing: value });
+
+    beforeEach(() => {
+      installFakeWebSocket();
+      localStorage.setItem(TOKEN_KEY, "token-123");
     });
 
-    expect(await screen.findByText("Ana está escribiendo…")).toBeInTheDocument();
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("muestra quién está escribiendo, sin incluir a la propia persona, y deja de mostrarlo cuando para", async () => {
+      renderConversation({ loadMessages: () => Promise.resolve([]), sendMessage: vi.fn(), realtimePath });
+      await screen.findByText(/todavía no hay mensajes/i);
+      act(() => FakeWebSocket.last.open());
+
+      act(() => FakeWebSocket.last.emit(typing(ana)));
+      act(() => FakeWebSocket.last.emit(typing(bruno)));
+      expect(screen.getByText("Ana Pérez está escribiendo…")).toBeInTheDocument();
+
+      act(() => FakeWebSocket.last.emit(typing(ana, false)));
+      expect(screen.queryByText(/está escribiendo/)).not.toBeInTheDocument();
+    });
+
+    it("avisa al tipear y al enviar el mensaje", async () => {
+      renderConversation({
+        loadMessages: () => Promise.resolve([]),
+        sendMessage: () => Promise.resolve(message(5, "Hola", bruno)),
+        realtimePath
+      });
+      const user = userEvent.setup();
+      await screen.findByText(/todavía no hay mensajes/i);
+      act(() => FakeWebSocket.last.open());
+
+      await user.type(screen.getByLabelText("Mensaje"), "Hola");
+      expect(FakeWebSocket.last.sent).toEqual([{ type: "typing", typing: true }]);
+
+      await user.keyboard("{Enter}");
+      expect(FakeWebSocket.last.sent).toEqual([
+        { type: "typing", typing: true },
+        { type: "typing", typing: false }
+      ]);
+    });
   });
 });
