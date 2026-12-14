@@ -10,11 +10,11 @@ from rest_framework.decorators import api_view
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
-from apps.chat import realtime
+from apps.chat import realtime, unread
 from apps.chat.models import Attachment, Channel, ChannelMembership, Message
 from apps.core.serialization import serialize_channel, serialize_message, uploaded_files
 from apps.core.validation import ValidationFailed
-from apps.core.views import text_param
+from apps.core.views import param, text_param
 from apps.workspaces.views import get_member_workspace
 
 CREATABLE_KINDS = {Channel.PUBLIC, Channel.PRIVATE}
@@ -63,6 +63,7 @@ def _channel_messages_response(request, channel):
         )
         realtime.broadcast_message_created(payload, channel.id)
         realtime.broadcast_message_notified(payload, channel, request.user.id)
+        unread.notify_recipients(channel, exclude_user_id=request.user.id)
     return Response(payload, status=status.HTTP_201_CREATED)
 
 
@@ -117,12 +118,14 @@ def channel_messages(request, channel_id):
 
 @api_view(["DELETE"])
 def message_detail(request, pk):
-    message = get_object_or_404(request.user.messages.all(), pk=pk)
-    channel_id = message.channel_id
+    message = get_object_or_404(request.user.messages.select_related("channel__workspace"), pk=pk)
+    channel = message.channel
+    channel_id = channel.id
     files = [(a.file.storage, a.file.name) for a in message.attachments.all()]
     with transaction.atomic():
         message.delete()
         realtime.broadcast_message_deleted(pk, channel_id)
+        unread.notify_recipients(channel, exclude_user_id=request.user.id)
         transaction.on_commit(lambda: [storage.delete(name) for storage, name in files])
     return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -133,6 +136,41 @@ def direct_messages(request, workspace_id, user_id):
     other_user = get_object_or_404(workspace.members.all(), pk=user_id)
     channel = Channel.direct_between(workspace, request.user, other_user)
     return _channel_messages_response(request, channel)
+
+
+def _message_id_param(request):
+    value = param(request, "message_id")
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        raise ValidationFailed(["Message_id no es válido"])
+    try:
+        message_id = int(value)
+    except (TypeError, ValueError):
+        raise ValidationFailed(["Message_id no es válido"]) from None
+    if message_id < 0:
+        raise ValidationFailed(["Message_id no es válido"])
+    return message_id
+
+
+@api_view(["POST"])
+def channel_read(request, channel_id):
+    channel = get_object_or_404(Channel.objects.accessible_by(request.user), pk=channel_id)
+    return Response(unread.mark_read(request.user, channel, _message_id_param(request)))
+
+
+@api_view(["POST"])
+def direct_message_read(request, workspace_id, user_id):
+    workspace = get_member_workspace(request.user, workspace_id)
+    other_user = get_object_or_404(workspace.members.all(), pk=user_id)
+    channel = Channel.direct_between(workspace, request.user, other_user)
+    return Response(unread.mark_read(request.user, channel, _message_id_param(request)))
+
+
+@api_view(["GET"])
+def workspace_unread(request, workspace_id):
+    workspace = get_member_workspace(request.user, workspace_id)
+    return Response(unread.summary(request.user, workspace))
 
 
 @api_view(["GET"])

@@ -169,3 +169,6 @@ class WorkspaceConsumer(RealtimeConsumer):
         if event["author_id"] == self.user.id:
             return
         await self.send_json({"event": "message.notified", "channel": event["channel"], "message": event["message"]})
+
+    async def unread_changed(self, event):
+        await self.send_json({"event": "unread.changed", **event["unread"]})

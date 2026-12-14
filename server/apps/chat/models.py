@@ -186,3 +186,17 @@ class PresenceConnection(models.Model):
 
     def __str__(self):
         return f"{self.user} ({self.channel_name})"
+
+
+class ReadState(models.Model):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="read_states")
+    channel = models.ForeignKey(Channel, on_delete=models.CASCADE, related_name="read_states")
+    last_read_message_id = models.PositiveBigIntegerField(default=0, db_default=0)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "read_states"
+        constraints = [models.UniqueConstraint(fields=["user", "channel"], name="read_states_user_channel_unique")]
+
+    def __str__(self):
+        return f"{self.user} leyó {self.channel} hasta #{self.last_read_message_id}"

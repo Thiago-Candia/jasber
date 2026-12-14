@@ -91,3 +91,13 @@ def broadcast_presence_changed(user_id, status, workspace_ids):
             _send(workspace_group_name(workspace_id), event)
 
     transaction.on_commit(send_all)
+
+
+def broadcast_unread_changed(updates, workspace_id):
+    updates = list(updates)
+
+    def send_all():
+        for user_id, entry in updates:
+            _send(workspace_user_group_name(workspace_id, user_id), {"type": "unread.changed", "unread": entry})
+
+    transaction.on_commit(send_all)
