@@ -42,19 +42,36 @@ Los cambios que no cierran la conversación abierta (un canal renombrado, otro c
 - Aplica cada `presence.changed` al instante. Los que llegan mientras se espera el estado inicial se vuelven a aplicar sobre él, para que una respuesta más vieja no pise un cambio más nuevo. Si el socket se reconecta antes de que llegue la respuesta, solo se usa la del último pedido.
 - Al cambiar de espacio de trabajo se cierra el socket anterior y se empieza sin estados, en vez de mostrar los del espacio anterior.
 - El `ping` de `openRealtime` (cada 25 segundos) es también la señal de vida que el servidor usa para no contar conexiones caídas.
-- Los eventos que no son de presencia los pasa al segundo argumento, `usePresence(workspaceId, onOtherEvent)`, así el mismo socket sirve para los avisos de mensajes sin abrir otro (que contaría como otra conexión de presencia).
+- Los eventos que no son de presencia los pasa al segundo argumento, `usePresence(workspaceId, onOtherEvent, onOpen)`, así el mismo socket sirve para los avisos de mensajes y los no leídos sin abrir otro (que contaría como otra conexión de presencia). `onOpen` se llama cada vez que el socket se abre, también al reconectarse. `WorkspaceScreen` reparte cada evento entre `useMessageNotifications` y `useUnread`.
 
 ## Avisos de mensajes nuevos
 
 `useMessageNotifications(workspaceId, activeKey, openConversation)` recibe los `message.notified` del socket del espacio de trabajo (ver [server/tiempo-real.md](../server/tiempo-real.md#avisos-de-mensajes)). `WorkspaceScreen` le pasa la conversación abierta, deducida de la ruta (`activeConversationKey`), y una función que navega a otra.
 
 - Cada conversación se identifica con una clave `channel:<id>` o `dm:<user_id>` (`utils/notifications.js`). En un directo la clave es la de quien escribió, porque es la persona que aparece en la barra lateral.
-- Si el mensaje es de la conversación abierta y la pestaña está a la vista, solo la marca como reciente. Si no, suma uno a `unreadCounts`, la marca como reciente y muestra un toast (`sonner`) con quién escribió, dónde, un adelanto y la acción "Ver".
+- Si el mensaje es de la conversación abierta y la pestaña está a la vista, solo la marca como reciente. Si no, la marca como reciente y muestra un toast (`sonner`) con quién escribió, dónde, un adelanto y la acción "Ver".
 - Con la pestaña en segundo plano y el permiso concedido, también muestra una notificación del sistema (`Notification`). Al hacerle clic enfoca la ventana y abre la conversación. El permiso se pide desde el botón "Activar notificaciones" de la barra lateral, que solo aparece mientras el navegador no tiene una decisión (`default`): pedirlo sin un gesto de la persona lo bloquean varios navegadores.
-- Al abrir una conversación, o al volver a la pestaña con ella abierta (`visibilitychange`), su contador se borra.
+- No cuenta mensajes: los contadores son los del servidor (ver [No leídos](#no-leídos)).
 - `activity` guarda un número creciente por conversación con el orden de llegada; `WorkspaceSidebar` lo usa para subir al principio de cada sección la conversación con el mensaje más reciente.
-- Contadores y orden viven en memoria: se pierden al recargar o al cambiar de espacio de trabajo. Persistirlos queda para #7.
+- El orden vive en memoria: se pierde al recargar o al cambiar de espacio de trabajo.
 - Limitaciones: Chrome para Android no permite `new Notification(...)` (solo `ServiceWorkerRegistration.showNotification`, y el cliente no registra service worker), así que ahí solo se ven el toast y el contador; el error se ignora. Un mensaje que su autor borra no retira el aviso ya mostrado.
+
+## No leídos
+
+`WorkspaceScreen` llama a `useUnread(workspaceId)`, que devuelve `{ status, entries, apply, handleEvent, resync }`. `entries` tiene la forma `{ "channel:3": { unread_count, last_read_message_id }, "dm:7": { ... } }` (ver [server/api.md](../server/api.md#no-leídos)).
+
+- Pide `GET /workspaces/:id/unread` al montarse y cada vez que se abre el socket del espacio de trabajo (`resync`, que `WorkspaceScreen` pasa como `onOpen` de `usePresence`), y aplica cada `unread.changed` al instante (`handleEvent`). Los que llegan mientras se espera la respuesta se vuelven a aplicar sobre ella. Una entrada con una marca más vieja que la que ya tiene se descarta, para que una respuesta atrasada no vuelva a mostrar un contador ya leído.
+- Si el pedido falla, `status` pasa igual a `"ready"` sin entradas: las conversaciones se muestran sin contadores ni separador.
+- `unreadCountsOf(entries, activeConversation)` arma los `unreadCounts` de `WorkspaceSidebar`. Mientras la pestaña está a la vista deja afuera la conversación abierta (`activeConversationKey`), para que su contador no parpadee mientras se marca como leída; con la pestaña en segundo plano sí la cuenta.
+- `ChannelScreen` y `DirectMessageScreen` reciben `unread` por el contexto del `Outlet` y le pasan a `Conversation` el estado (`readStatus`), la marca del servidor (`lastReadMessageId`) y `markRead(messageId)`, que llama a `unreadService` y aplica la entrada que devuelve.
+
+## Mensajes nuevos
+
+`Conversation` usa la marca del servidor para el separador "Mensajes nuevos", así es el mismo en todos los dispositivos:
+
+- Toma la marca la primera vez que la conoce y no la cambia mientras la conversación está abierta, para que el separador no salte al marcarla como leída. Hasta conocerla muestra el esqueleto de carga.
+- `findFirstUnreadId` (`utils/unread.js`) ubica el primer mensaje ajeno con id mayor que la marca. Si la marca es `0` (nunca se abrió) no hay separador.
+- Con la lista cargada y la pestaña a la vista (`useDocumentVisible`), llama a `markRead` con el id del último mensaje ya guardado (`latestReadableId`, que ignora los que se están enviando) si es más nuevo que la marca del servidor. Al llegar mensajes mientras está abierta vuelve a marcar; si el pedido falla, lo reintenta con el próximo mensaje o al volver a la pestaña.
 
 ## Adjuntos
 
@@ -75,10 +92,6 @@ La API todavía no tiene endpoints de reacciones, así que hoy se guardan en el 
 - Si el navegador no tiene almacenamiento disponible, las reacciones valen solo mientras la pantalla está abierta.
 
 Cuando existan los endpoints, alcanza con reemplazar el cuerpo de las funciones de `reactionService` por llamadas a `api` (por ejemplo `GET`/`POST`/`DELETE` sobre `/messages/:id/reactions`). El resto de la app no cambia, porque todo pasa por `useReactions`.
-
-## Última vez visto
-
-`utils/lastSeen.js` guarda en el navegador la marca de "última vez que vi esta conversación" (claves `lastSeen:<storageKey>`). Sirve para mostrar el separador "Mensajes nuevos" al volver a abrirla. Si no hay almacenamiento disponible, simplemente no se recuerda.
 
 ## Tema
 

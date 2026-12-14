@@ -31,7 +31,7 @@ Se sirve en `http://localhost:3000`, el valor por defecto de `VITE_URL_API` del 
 ## Tests y calidad
 
 ```bash
-pytest                 # 143 tests: los de Rails portados + adjuntos, WebSocket, admin, seeds y regresiones de seguridad
+pytest                 # 171 tests: los de Rails portados + adjuntos, WebSocket, admin, seeds y regresiones de seguridad
 ruff check . && ruff format --check .
 ```
 

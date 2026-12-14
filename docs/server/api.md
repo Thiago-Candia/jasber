@@ -53,6 +53,25 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - `status` es `online` (tiene al menos un socket de workspace abierto) o `away` (ninguno). Los cambios posteriores llegan por el evento `presence.changed` del WebSocket; el diseño está en [tiempo-real.md](tiempo-real.md#presencia).
 - Como el resto de las rutas del workspace, quien no es miembro recibe 404.
 
+## No leídos
+
+Por persona y conversación se guarda hasta qué mensaje leyó (`ReadState`, ver [modelos.md](modelos.md#readstate)). Cada conversación se identifica con una clave: `channel:<id>` para canales y `dm:<id de la otra persona>` para directos (el directo con uno mismo es `dm:<id propio>`).
+
+`GET /workspaces/:id/unread` devuelve una entrada por cada canal accesible y por cada directo que ya existe:
+
+```json
+[
+  {"conversation": "channel:3", "channel_id": 3, "unread_count": 2, "last_read_message_id": 41},
+  {"conversation": "dm:7", "channel_id": 12, "unread_count": 0, "last_read_message_id": 58}
+]
+```
+
+- `unread_count` cuenta los mensajes posteriores a `last_read_message_id` escritos por otras personas: los propios nunca suman.
+- `last_read_message_id` es `0` si la persona nunca marcó la conversación como leída; en ese caso cuentan todos los mensajes ajenos.
+- `POST /channels/:id/read` y `POST /workspaces/:id/direct_messages/:user_id/read` marcan la conversación como leída y devuelven su entrada actualizada. Aceptan `message_id` opcional (hasta qué mensaje se leyó); sin él, se marca hasta el último. La marca nunca retrocede ni pasa del último mensaje de la conversación. Un `message_id` que no es un entero mayor o igual a cero responde 422 con "Message_id no es válido".
+- Los permisos son los de los mensajes: un canal no accesible o un workspace ajeno responden 404.
+- Los cambios llegan en vivo por el evento `unread.changed` del socket del workspace (ver [tiempo-real.md](tiempo-real.md#no-leídos)).
+
 ## Parámetros
 
 - `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.

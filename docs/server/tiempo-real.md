@@ -42,9 +42,10 @@ Eventos que envía el servidor:
 {"event": "message.deleted", "message_id": 123}
 {"event": "presence.changed", "user_id": 7, "status": "online"}
 {"event": "message.notified", "channel": {"id": 3, "kind": "public", "name": "general"}, "message": { "...": "mismo JSON que la API REST" }}
+{"event": "unread.changed", "conversation": "channel:3", "channel_id": 3, "unread_count": 2, "last_read_message_id": 41}
 ```
 
-`presence.changed` y `message.notified` solo llegan por el socket del workspace; `message.created` y `message.deleted` solo por los sockets de canal y de directo.
+`presence.changed`, `message.notified` y `unread.changed` solo llegan por el socket del workspace; `message.created` y `message.deleted` solo por los sockets de canal y de directo.
 
 ## Consumers (`apps/chat/consumers.py`)
 
@@ -63,7 +64,7 @@ Eventos que envía el servidor:
 |---|---|---|
 | `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes y canal borrado. |
 | `workspace_<id>` | Sockets del workspace abiertos por sus miembros | Avisos de presencia (`broadcast_presence_changed`) y de mensajes en canales públicos (`broadcast_message_notified`). |
-| `workspace_<id>_user_<user_id>` | Sockets del workspace de una persona | Avisos de mensajes en canales privados y directos dirigidos a ella (`broadcast_message_notified`). |
+| `workspace_<id>_user_<user_id>` | Sockets del workspace de una persona | Avisos de mensajes en canales privados y directos dirigidos a ella (`broadcast_message_notified`) y sus no leídos de ese workspace (`broadcast_unread_changed`). |
 | `user_<id>` | Sockets de un usuario | Revocar el acceso al instante cuando lo quitan de un workspace o se borra el workspace (`broadcast_access_changed` pide a esos sockets que vuelvan a verificar su acceso). |
 
 Si la capa de canales falla (por ejemplo, Redis caído), el error se registra y la API REST sigue funcionando: el cliente puede caer al polling.
@@ -101,3 +102,12 @@ Una persona está **en línea** (`online`) si tiene al menos un socket de worksp
 ### Estado inicial
 
 `GET /api/v1/workspaces/:id/presence` devuelve el estado de cada miembro (ver [api.md](api.md#presencia)). El cliente lo pide cada vez que se abre el socket del workspace, así también se pone al día después de una reconexión.
+
+## No leídos
+
+La cuenta vive en `apps/chat/unread.py`; el contrato REST está en [api.md](api.md#no-leídos).
+
+- Al crear o borrar un mensaje se calcula la entrada de cada persona que puede ver la conversación (todos los miembros del workspace en un canal público, los miembros del canal en uno privado o en un directo), salvo quien escribió o borró, y se manda a su grupo `workspace_<id>_user_<user_id>`. Así llega solo a los sockets de ese workspace.
+- Al marcar una conversación como leída se manda la entrada nueva al grupo de esa persona, así sus otros dispositivos borran el contador.
+- Es un evento aparte de `message.notified`: ese avisa el mensaje (para el toast y la notificación del sistema) y este lleva la cuenta. También se manda al borrar un mensaje y al marcar como leído, cuando no hay mensaje que avisar.
+- Cada aviso lleva la cuenta completa y no un incremento: si se pierde uno, el siguiente corrige el valor. El cliente igual vuelve a pedir `GET /workspaces/:id/unread` cada vez que se abre el socket del workspace.
