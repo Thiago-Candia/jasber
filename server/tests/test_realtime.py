@@ -224,3 +224,62 @@ def test_los_avisos_de_directos_y_privados_solo_llegan_a_sus_miembros(client, fx
         await bob_socket.disconnect()
 
     async_to_sync(scenario)()
+
+
+def test_avisa_los_cambios_de_reacciones_a_quienes_miran_el_canal(client, fx):
+    async def scenario():
+        socket = _communicator(fx.general.id, token_for(fx.bob))
+        assert (await socket.connect())[0]
+        url = f"/api/v1/messages/{fx.welcome.id}/reactions"
+
+        post = sync_to_async(client.post)
+        added = await post(url, {"emoji": "🎉"}, format="json", **auth(fx.alice))
+        assert added.status_code == 201
+        assert await socket.receive_json_from(timeout=2) == {"event": "reactions.updated", **added.json()}
+
+        delete = sync_to_async(client.delete)
+        removed = await delete(f"{url}?emoji=%F0%9F%8E%89", **auth(fx.alice))
+        assert await socket.receive_json_from(timeout=2) == {
+            "event": "reactions.updated",
+            "message_id": fx.welcome.id,
+            "reactions": [],
+        }
+        assert removed.json()["reactions"] == []
+        await socket.disconnect()
+
+    async_to_sync(scenario)()
+
+
+def test_no_avisa_las_reacciones_que_no_cambiaron_nada(client, fx):
+    async def scenario():
+        socket = _communicator(fx.general.id, token_for(fx.bob))
+        assert (await socket.connect())[0]
+        url = f"/api/v1/messages/{fx.welcome.id}/reactions"
+
+        post = sync_to_async(client.post)
+        await post(url, {"emoji": "🎉"}, format="json", **auth(fx.alice))
+        await socket.receive_json_from(timeout=2)
+        await post(url, {"emoji": "🎉"}, format="json", **auth(fx.alice))
+        await sync_to_async(client.delete)(f"{url}?emoji=%F0%9F%91%8D", **auth(fx.alice))
+        assert await socket.receive_nothing(timeout=0.3)
+        await socket.disconnect()
+
+    async_to_sync(scenario)()
+
+
+def test_las_reacciones_de_otro_canal_no_llegan(client, fx):
+    other = Channel.objects.create(workspace=fx.acme, name="random", kind="public")
+    message = other.messages.create(user=fx.alice, body="En random")
+
+    async def scenario():
+        socket = _communicator(fx.general.id, token_for(fx.bob))
+        assert (await socket.connect())[0]
+
+        post = sync_to_async(client.post)
+        url = f"/api/v1/messages/{message.id}/reactions"
+        response = await post(url, {"emoji": "🎉"}, format="json", **auth(fx.alice))
+        assert response.status_code == 201
+        assert await socket.receive_nothing(timeout=0.3)
+        await socket.disconnect()
+
+    async_to_sync(scenario)()
