@@ -19,6 +19,10 @@ def workspace_group_name(workspace_id):
     return f"workspace_{workspace_id}"
 
 
+def workspace_user_group_name(workspace_id, user_id):
+    return f"workspace_{workspace_id}_user_{user_id}"
+
+
 def _send(group, event):
     layer = get_channel_layer()
     if layer is None:
@@ -32,6 +36,31 @@ def _send(group, event):
 def broadcast_message_created(message_payload, channel_id):
     event = {"type": "message.created", "message": message_payload}
     transaction.on_commit(lambda: _send(group_name(channel_id), event))
+
+
+def broadcast_message_notified(message_payload, channel, author_id):
+    from apps.chat.models import Channel
+
+    event = {
+        "type": "message.notified",
+        "channel": {"id": channel.id, "kind": channel.kind, "name": channel.name},
+        "message": message_payload,
+        "author_id": author_id,
+    }
+    workspace_id = channel.workspace_id
+
+    if channel.kind == Channel.PUBLIC:
+        transaction.on_commit(lambda: _send(workspace_group_name(workspace_id), event))
+        return
+
+    recipients = channel.channel_memberships.filter(user__memberships__workspace_id=workspace_id)
+
+    def send_all():
+        user_ids = recipients.exclude(user_id=author_id).values_list("user_id", flat=True)
+        for user_id in user_ids:
+            _send(workspace_user_group_name(workspace_id, user_id), event)
+
+    transaction.on_commit(send_all)
 
 
 def broadcast_message_deleted(message_id, channel_id):

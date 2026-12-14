@@ -142,7 +142,7 @@ Sin texto escrito no hay nivel.
 ## Presencia y no leídos
 
 - `PresenceDot`: punto de presencia (`online`, `away` u `offline`). Si `status` no es un valor conocido no dibuja nada: así no se muestra nada mientras todavía no llegó el estado inicial. Se usa en la lista de mensajes directos de `WorkspaceSidebar` y, con la prop `presence` de `Conversation`, al lado del título del directo (fuera del `h1`, para no cambiar el nombre accesible del encabezado).
-- `UnreadBadge`: contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene. La API todavía no informa no leídos: queda listo para cuando exista.
+- `UnreadBadge`: contador de no leídos con entrada animada. No dibuja nada si `count` es 0 o no viene. Los contadores salen de `useMessageNotifications` (ver [estado-y-datos.md](estado-y-datos.md#avisos-de-mensajes-nuevos)).
 
 ## Administración del espacio de trabajo
 
@@ -167,7 +167,7 @@ Después de borrar:
 ## Barra lateral
 
 - `SidebarSection`: sección que se pliega y despliega con una transición suave.
-- `WorkspaceSidebar`: debajo de "+ Invitar personas" tiene "Ver miembros" (`onShowMembers`). Recibe `unreadCounts` con la forma `{ "channel:3": 2, "dm:7": 1 }`. Como la API todavía no informa no leídos, hoy llega vacío y los contadores no se muestran.
+- `WorkspaceSidebar`: debajo de "+ Invitar personas" tiene "Ver miembros" (`onShowMembers`). Recibe `unreadCounts` con la forma `{ "channel:3": 2, "dm:7": 1 }` y `activity` con las mismas claves: ordena canales y directos con la actividad más reciente primero (sin actividad, queda el orden original, con tu propio directo arriba). Con `notificationPermission === "default"` muestra "Activar notificaciones", que llama a `onEnableNotifications`.
 
 ## Paleta de comandos (Ctrl+K)
 

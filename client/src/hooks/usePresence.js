@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { presenceService } from "../services/presence.service";
 import { openRealtime } from "../services/realtime";
 
@@ -8,8 +8,13 @@ const NO_STATUSES = {};
 const applyChange = (statuses, { user_id: userId, status }) =>
   statuses[userId] === status ? statuses : { ...statuses, [userId]: status };
 
-export const usePresence = (workspaceId) => {
+export const usePresence = (workspaceId, onOtherEvent) => {
   const [presence, setPresence] = useState({ workspaceId: null, statuses: NO_STATUSES });
+  const otherEventRef = useRef(onOtherEvent);
+
+  useEffect(() => {
+    otherEventRef.current = onOtherEvent;
+  });
 
   useEffect(() => {
     if (workspaceId == null) return undefined;
@@ -44,7 +49,12 @@ export const usePresence = (workspaceId) => {
 
     const close = openRealtime(presenceService.realtimePath(workspaceId), {
       onEvent: (event) => {
-        if (!active || event.event !== PRESENCE_CHANGED) return;
+        if (!active) return;
+
+        if (event.event !== PRESENCE_CHANGED) {
+          otherEventRef.current?.(event);
+          return;
+        }
 
         pendingChanges?.push(event);
         update((statuses) => applyChange(statuses, event));

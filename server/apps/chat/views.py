@@ -62,6 +62,7 @@ def _channel_messages_response(request, channel):
             Message.objects.prefetch_related("attachments").select_related("user").get(pk=message.pk)
         )
         realtime.broadcast_message_created(payload, channel.id)
+        realtime.broadcast_message_notified(payload, channel, request.user.id)
     return Response(payload, status=status.HTTP_201_CREATED)
 
 
