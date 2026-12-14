@@ -24,5 +24,6 @@ urlpatterns = [
     path("channels/<int:pk>", chat.channel_detail),
     path("channels/<int:channel_id>/messages", chat.channel_messages),
     path("messages/<int:pk>", chat.message_detail),
+    path("messages/<int:pk>/reactions", chat.message_reactions),
     path("attachments/<int:pk>", chat.attachment_download),
 ]

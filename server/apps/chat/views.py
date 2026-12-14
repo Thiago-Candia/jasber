@@ -11,8 +11,8 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.chat import realtime
-from apps.chat.models import Attachment, Channel, ChannelMembership, Message
-from apps.core.serialization import serialize_channel, serialize_message, uploaded_files
+from apps.chat.models import Attachment, Channel, ChannelMembership, Message, Reaction
+from apps.core.serialization import serialize_channel, serialize_message, serialize_reactions, uploaded_files
 from apps.core.validation import ValidationFailed
 from apps.core.views import text_param
 from apps.workspaces.views import get_member_workspace
@@ -21,7 +21,11 @@ CREATABLE_KINDS = {Channel.PUBLIC, Channel.PRIVATE}
 
 
 def _messages_of(channel):
-    return channel.messages.select_related("user").prefetch_related("attachments").order_by("created_at", "id")
+    return (
+        channel.messages.select_related("user")
+        .prefetch_related("attachments", "reactions")
+        .order_by("created_at", "id")
+    )
 
 
 def _validate_attachments(files):
@@ -59,7 +63,7 @@ def _channel_messages_response(request, channel):
                 byte_size=uploaded.size,
             )
         payload = serialize_message(
-            Message.objects.prefetch_related("attachments").select_related("user").get(pk=message.pk)
+            Message.objects.prefetch_related("attachments", "reactions").select_related("user").get(pk=message.pk)
         )
         realtime.broadcast_message_created(payload, channel.id)
         realtime.broadcast_message_notified(payload, channel, request.user.id)
@@ -148,3 +152,32 @@ def attachment_download(request, pk):
     response["X-Content-Type-Options"] = "nosniff"
     response["Cache-Control"] = "private, no-store"
     return response
+
+
+def _accessible_message(user, pk):
+    accessible = Channel.objects.accessible_by(user).values("id")
+    return get_object_or_404(Message.objects.filter(channel_id__in=accessible), pk=pk)
+
+
+def _reactions_response(message, changed, status_code=status.HTTP_200_OK):
+    reactions = serialize_reactions(message.reactions.all())
+    if changed:
+        realtime.broadcast_reactions_updated(message.id, reactions, message.channel_id)
+    return Response({"message_id": message.id, "reactions": reactions}, status=status_code)
+
+
+@api_view(["POST", "DELETE"])
+def message_reactions(request, pk):
+    message = _accessible_message(request.user, pk)
+    reaction = Reaction(message=message, user=request.user, emoji=text_param(request, "emoji", "Emoji"))
+    reaction.validate()
+
+    with transaction.atomic():
+        if request.method == "DELETE":
+            deleted, _ = Reaction.objects.filter(message=message, user=request.user, emoji=reaction.emoji).delete()
+            return _reactions_response(message, changed=bool(deleted))
+
+        _, created = Reaction.objects.get_or_create(message=message, user=request.user, emoji=reaction.emoji)
+        return _reactions_response(
+            message, changed=created, status_code=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        )

@@ -131,6 +131,11 @@ class ChannelConsumer(RealtimeConsumer):
     async def message_deleted(self, event):
         await self.send_json({"event": "message.deleted", "message_id": event["message_id"]})
 
+    async def reactions_updated(self, event):
+        await self.send_json(
+            {"event": "reactions.updated", "message_id": event["message_id"], "reactions": event["reactions"]}
+        )
+
     async def channel_deleted(self, event):
         await self.close(code=CLOSE_NOT_FOUND)
 

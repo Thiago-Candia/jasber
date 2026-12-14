@@ -47,6 +47,13 @@ def serialize_attachment(attachment):
     }
 
 
+def serialize_reactions(reactions):
+    grouped = {}
+    for reaction in reactions:
+        grouped.setdefault(reaction.emoji, []).append(reaction.user_id)
+    return [{"emoji": emoji, "user_ids": user_ids} for emoji, user_ids in grouped.items()]
+
+
 def serialize_message(message):
     return {
         "id": message.id,
@@ -54,6 +61,7 @@ def serialize_message(message):
         "created_at": iso8601(message.created_at),
         "sender": serialize_user(message.user),
         "attachments": [serialize_attachment(a) for a in message.attachments.all()],
+        "reactions": serialize_reactions(message.reactions.all()),
     }
 
 

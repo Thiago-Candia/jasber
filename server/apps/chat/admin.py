@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from apps.chat.models import Attachment, Channel, ChannelMembership, Message
+from apps.chat.models import Attachment, Channel, ChannelMembership, Message, Reaction
 
 
 class ChannelMembershipInline(admin.TabularInline):
@@ -26,13 +26,21 @@ class AttachmentInline(admin.TabularInline):
     can_delete = False
 
 
+class ReactionInline(admin.TabularInline):
+    model = Reaction
+    extra = 0
+    fields = ["emoji", "user", "created_at"]
+    readonly_fields = fields
+    can_delete = False
+
+
 @admin.register(Message)
 class MessageAdmin(admin.ModelAdmin):
     list_display = ["id", "short_body", "user", "channel", "created_at"]
     list_select_related = ["user", "channel"]
     search_fields = ["body"]
     readonly_fields = ["channel", "user", "body", "created_at", "updated_at"]
-    inlines = [AttachmentInline]
+    inlines = [AttachmentInline, ReactionInline]
 
     @admin.display(description="mensaje")
     def short_body(self, obj):

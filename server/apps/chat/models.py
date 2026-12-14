@@ -6,7 +6,7 @@ from django.db import models, transaction
 from django.db.models import Count, Q
 from django.db.models.functions import Lower
 
-from apps.core.validation import BLANK, INCLUSION, TAKEN, Errors, is_blank, too_long
+from apps.core.validation import BLANK, INCLUSION, INVALID, TAKEN, Errors, is_blank, too_long
 
 
 class ChannelQuerySet(models.QuerySet):
@@ -186,3 +186,32 @@ class PresenceConnection(models.Model):
 
     def __str__(self):
         return f"{self.user} ({self.channel_name})"
+
+
+class Reaction(models.Model):
+    EMOJI_MAX_LENGTH = 32
+
+    message = models.ForeignKey(Message, on_delete=models.CASCADE, related_name="reactions")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reactions")
+    emoji = models.CharField(max_length=EMOJI_MAX_LENGTH)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "reactions"
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(fields=["message", "user", "emoji"], name="reactions_unique_per_message_user_emoji")
+        ]
+
+    def __str__(self):
+        return f"{self.emoji} de {self.user} en {self.message_id}"
+
+    def validate(self):
+        errors = Errors()
+        if is_blank(self.emoji):
+            errors.add("Emoji", BLANK)
+        elif self.emoji != self.emoji.strip():
+            errors.add("Emoji", INVALID)
+        elif len(self.emoji) > self.EMOJI_MAX_LENGTH:
+            errors.add("Emoji", too_long(self.EMOJI_MAX_LENGTH))
+        errors.raise_if_any()

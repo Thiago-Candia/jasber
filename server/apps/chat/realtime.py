@@ -63,6 +63,11 @@ def broadcast_message_notified(message_payload, channel, author_id):
     transaction.on_commit(send_all)
 
 
+def broadcast_reactions_updated(message_id, reactions, channel_id):
+    event = {"type": "reactions.updated", "message_id": message_id, "reactions": reactions}
+    transaction.on_commit(lambda: _send(group_name(channel_id), event))
+
+
 def broadcast_message_deleted(message_id, channel_id):
     event = {"type": "message.deleted", "message_id": message_id}
     transaction.on_commit(lambda: _send(group_name(channel_id), event))
