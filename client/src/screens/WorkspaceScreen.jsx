@@ -15,10 +15,12 @@ import WorkspaceSidebar from "../components/workspace/WorkspaceSidebar";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkspaces } from "../context/WorkspaceContext";
 import { useCommandShortcut } from "../hooks/useCommandShortcut";
+import { useMessageNotifications } from "../hooks/useMessageNotifications";
 import { usePresence } from "../hooks/usePresence";
 import { useResource } from "../hooks/useResource";
 import { channelService, workspaceService } from "../services";
 import { sameId } from "../utils/format";
+import { activeConversationKey, conversationPath } from "../utils/notifications";
 import { isWorkspaceOwner } from "../utils/permissions";
 
 const loadCommandPalette = () => import("../components/CommandPalette");
@@ -32,7 +34,16 @@ const WorkspaceScreen = () => {
   const navigate = useNavigate();
   const { user, workspaces, status, error, reload, addWorkspace, removeWorkspace } = useWorkspaces();
   const workspace = workspaces.find((item) => sameId(item.id, workspaceId));
-  const presence = usePresence(workspace ? workspaceId : null);
+  const openConversation = useCallback(
+    (key) => navigate(`/workspace/${workspaceId}/${conversationPath(key)}`),
+    [navigate, workspaceId]
+  );
+  const notifications = useMessageNotifications(
+    workspaceId,
+    activeConversationKey(location.pathname),
+    openConversation
+  );
+  const presence = usePresence(workspace ? workspaceId : null, notifications.handleEvent);
   const channels = useResource(() => channelService.getByWorkspace(workspaceId), workspaceId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [modal, setModal] = useState(null);
@@ -260,6 +271,10 @@ const WorkspaceScreen = () => {
           currentUser={user}
           presence={presence}
           isOpen={isSidebarOpen}
+          unreadCounts={notifications.unreadCounts}
+          activity={notifications.activity}
+          notificationPermission={notifications.permission}
+          onEnableNotifications={notifications.requestPermission}
           onCreateChannel={() => setOpenModal("channel")}
           onInvite={() => setOpenModal("invite")}
           onShowMembers={() => setOpenModal("members")}

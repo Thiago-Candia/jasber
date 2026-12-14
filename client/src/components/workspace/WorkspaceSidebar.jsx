@@ -5,6 +5,7 @@ import PresenceDot from "../PresenceDot";
 import { ErrorState, SidebarSkeleton } from "../StatusView";
 import UnreadBadge from "../UnreadBadge";
 import { useTheme } from "../../context/ThemeContext";
+import { byRecentActivity } from "../../utils/notifications";
 import SidebarSection from "./SidebarSection";
 
 const navClass = ({ isActive }) => `sidebar-link ${isActive ? "sidebar-link--active" : ""}`;
@@ -18,6 +19,9 @@ const WorkspaceSidebar = ({
   presence = {},
   isOpen,
   unreadCounts = {},
+  activity = {},
+  notificationPermission,
+  onEnableNotifications,
   onCreateChannel,
   onInvite,
   onShowMembers
@@ -25,7 +29,14 @@ const WorkspaceSidebar = ({
   const [channelListRef] = useAutoAnimate(ANIMATION);
   const [memberListRef] = useAutoAnimate(ANIMATION);
   const { theme, toggleTheme } = useTheme();
-  const members = [...(workspace.members ?? [])].sort((a, b) => (a.id === currentUser?.id ? -1 : b.id === currentUser?.id ? 1 : 0));
+  const recentFirst = byRecentActivity(activity);
+  const members = [...(workspace.members ?? [])]
+    .sort((a, b) => (a.id === currentUser?.id ? -1 : b.id === currentUser?.id ? 1 : 0))
+    .sort((a, b) => recentFirst(`dm:${a.id}`, `dm:${b.id}`));
+  const sortedChannels =
+    channels.status === "ready"
+      ? [...channels.data].sort((a, b) => recentFirst(`channel:${a.id}`, `channel:${b.id}`))
+      : [];
 
   return (
     <nav id={id} className={`sidebar ${isOpen ? "sidebar--open" : ""}`} aria-label={`Navegación de ${workspace.name}`}>
@@ -35,7 +46,7 @@ const WorkspaceSidebar = ({
         {channels.status === "ready" && channels.data.length === 0 && <p className="sidebar__empty">No hay canales todavía.</p>}
         {channels.status === "ready" && channels.data.length > 0 && (
           <ul ref={channelListRef} className="sidebar__list">
-            {channels.data.map((channel) => (
+            {sortedChannels.map((channel) => (
               <li key={channel.id}>
                 <NavLink to={`channel/${channel.id}`} className={navClass}>
                   <span className="sidebar-link__icon" aria-hidden="true">
@@ -75,6 +86,11 @@ const WorkspaceSidebar = ({
         <button type="button" className="sidebar__action" onClick={onShowMembers}>
           Ver miembros
         </button>
+        {notificationPermission === "default" && (
+          <button type="button" className="sidebar__action" onClick={onEnableNotifications}>
+            Activar notificaciones
+          </button>
+        )}
       </SidebarSection>
 
       <div className="sidebar__footer">
