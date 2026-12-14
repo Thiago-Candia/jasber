@@ -166,6 +166,13 @@ async def _open_workspace(workspace_id, user):
     return socket
 
 
+async def _next_notified(socket):
+    while True:
+        event = await socket.receive_json_from(timeout=2)
+        if event["event"] == "message.notified":
+            return event
+
+
 def test_avisa_por_el_socket_del_workspace_los_mensajes_de_canales(client, fx):
     async def scenario():
         bob = await _open_workspace(fx.acme.id, fx.bob)
@@ -214,8 +221,8 @@ def test_los_avisos_de_directos_y_privados_solo_llegan_a_sus_miembros(client, fx
         )
         private = await post(f"/api/v1/channels/{secret.id}/messages", {"body": "Shh"}, **auth(fx.alice))
 
-        first = await bob_socket.receive_json_from(timeout=2)
-        second = await bob_socket.receive_json_from(timeout=2)
+        first = await _next_notified(bob_socket)
+        second = await _next_notified(bob_socket)
         assert first["message"] == direct.json()
         assert first["channel"]["kind"] == "direct"
         assert second["message"] == private.json()
