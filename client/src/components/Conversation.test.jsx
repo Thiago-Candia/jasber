@@ -851,3 +851,93 @@ describe("Conversation", () => {
     expect(await screen.findByText("Ana está escribiendo…")).toBeInTheDocument();
   });
 });
+
+describe("Conversation: marca de lectura del servidor", () => {
+  const history = [message(1, "Viejo"), message(2, "Nuevo de Ana"), message(3, "Otro nuevo")];
+
+  afterEach(() => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+  });
+
+  it("marca como leído hasta el último mensaje al abrir", async () => {
+    const markRead = vi.fn(() => Promise.resolve());
+    renderConversation({ loadMessages: () => Promise.resolve(history), sendMessage: vi.fn(), markRead });
+
+    await screen.findByText("Otro nuevo");
+
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith(3));
+    expect(markRead).toHaveBeenCalledTimes(1);
+  });
+
+  it("no vuelve a marcar si el servidor ya tiene esa marca", async () => {
+    const markRead = vi.fn(() => Promise.resolve());
+    renderConversation({
+      loadMessages: () => Promise.resolve(history),
+      sendMessage: vi.fn(),
+      lastReadMessageId: 3,
+      markRead
+    });
+
+    await screen.findByText("Otro nuevo");
+
+    expect(markRead).not.toHaveBeenCalled();
+  });
+
+  it("muestra el separador según la marca del servidor y espera a conocerla", async () => {
+    const view = renderConversation({
+      loadMessages: () => Promise.resolve(history),
+      sendMessage: vi.fn(),
+      readStatus: "loading"
+    });
+
+    await act(() => Promise.resolve());
+    expect(screen.getByText("Cargando mensajes...")).toBeInTheDocument();
+    expect(screen.queryByText("Viejo")).not.toBeInTheDocument();
+
+    view.rerender(
+      <Conversation
+        title="# general"
+        placeholder="Escribe un mensaje en #general"
+        loadMessages={() => Promise.resolve(history)}
+        sendMessage={vi.fn()}
+        currentUser={bruno}
+        readStatus="ready"
+        lastReadMessageId={1}
+      />
+    );
+
+    expect(await screen.findByRole("separator", { name: "Mensajes nuevos" })).toBeInTheDocument();
+  });
+
+  it("espera a que la pestaña esté a la vista para marcar", async () => {
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    const markRead = vi.fn(() => Promise.resolve());
+    renderConversation({ loadMessages: () => Promise.resolve(history), sendMessage: vi.fn(), markRead });
+
+    await screen.findByText("Otro nuevo");
+    expect(markRead).not.toHaveBeenCalled();
+
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    act(() => document.dispatchEvent(new Event("visibilitychange")));
+
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith(3));
+  });
+
+  it("si falla al marcar, reintenta con el próximo mensaje", async () => {
+    installFakeWebSocket();
+    localStorage.setItem(TOKEN_KEY, "token-123");
+    const markRead = vi.fn().mockRejectedValueOnce(new Error("sin red")).mockResolvedValue();
+    renderConversation({
+      loadMessages: () => Promise.resolve(history),
+      sendMessage: vi.fn(),
+      markRead,
+      realtimePath: "/ws/channels/10/"
+    });
+
+    await waitFor(() => expect(markRead).toHaveBeenCalledWith(3));
+    act(() => FakeWebSocket.last.open());
+    act(() => FakeWebSocket.last.emit({ event: "message.created", message: message(4, "Llegó en vivo") }));
+
+    await waitFor(() => expect(markRead).toHaveBeenLastCalledWith(4));
+  });
+});

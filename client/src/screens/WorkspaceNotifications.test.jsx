@@ -60,6 +60,17 @@ const notify = (channel, sender, body = "Hola") =>
     })
   );
 
+const unreadChanged = (conversation, channelId, unreadCount) =>
+  act(() =>
+    workspaceSocket().emit({
+      event: "unread.changed",
+      conversation,
+      channel_id: channelId,
+      unread_count: unreadCount,
+      last_read_message_id: 0
+    })
+  );
+
 const sidebar = () => screen.getByRole("navigation", { name: "Navegación de Equipo" });
 const linkNames = () => within(sidebar()).getAllByRole("link").map((link) => link.textContent);
 const sidebarLink = (name) => within(sidebar()).getByRole("link", { name: new RegExp(name) });
@@ -97,6 +108,7 @@ describe("WorkspaceScreen: notificaciones de mensajes nuevos", () => {
 
     notify(random, bruno, "¿Alguien?");
     notify(random, carla);
+    unreadChanged("channel:11", random.id, 2);
 
     expect(within(sidebarLink("random")).getByLabelText("2 sin leer")).toHaveTextContent("2");
     expect(linkNames().slice(0, 2)).toEqual(["#random2", "#general"]);
@@ -112,6 +124,7 @@ describe("WorkspaceScreen: notificaciones de mensajes nuevos", () => {
     act(() => workspaceSocket().open());
 
     notify(directChannel, bruno, "Te escribo");
+    unreadChanged("dm:2", directChannel.id, 1);
 
     expect(within(sidebarLink("Bruno")).getByLabelText("1 sin leer")).toBeInTheDocument();
     const members = within(sidebar()).getAllByRole("link").filter((link) => link.getAttribute("href").includes("/dm/"));
@@ -151,6 +164,7 @@ describe("WorkspaceScreen: notificaciones de mensajes nuevos", () => {
 
     act(() => setVisibility("hidden"));
     notify(general, bruno, "Mientras no mirabas");
+    unreadChanged("channel:10", general.id, 1);
 
     expect(shown).toEqual([expect.objectContaining({ title: "Bruno Díaz en #general", body: "Mientras no mirabas" })]);
     expect(within(sidebarLink("general")).getByLabelText("1 sin leer")).toBeInTheDocument();

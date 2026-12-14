@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { reactionService } from "../services";
-import { findFirstUnreadId, latestTimestamp, readLastSeen, writeLastSeen } from "./lastSeen";
 import { hasReacted, toggleReaction } from "./reactions";
+import { findFirstUnreadId, latestReadableId } from "./unread";
 
 describe("toggleReaction", () => {
   it("crea la reacción si no existía", () => {
@@ -61,37 +61,22 @@ describe("reactionService", () => {
   });
 });
 
-describe("última visita", () => {
-  const msg = (id, iso, senderId = 1, extra = {}) => ({ id, created_at: iso, sender: { id: senderId }, ...extra });
+describe("marca de lectura", () => {
+  const msg = (id, senderId = 1, extra = {}) => ({ id, created_at: "2026-10-14T12:00:00Z", sender: { id: senderId }, ...extra });
 
-  it("guarda y lee la marca por conversación", () => {
-    writeLastSeen("channel-1-1", 1234);
-
-    expect(readLastSeen("channel-1-1")).toBe(1234);
-    expect(readLastSeen("channel-1-2")).toBeNull();
-    expect(readLastSeen(undefined)).toBeNull();
-  });
-
-  it("latestTimestamp ignora los mensajes que todavía no se enviaron", () => {
-    const messages = [
-      msg(1, "2026-10-14T12:00:00Z"),
-      msg("local", "2030-01-01T00:00:00Z", 2, { localStatus: "sending" })
-    ];
-
-    expect(latestTimestamp(messages)).toBe(Date.parse("2026-10-14T12:00:00Z"));
+  it("latestReadableId ignora los mensajes que todavía no se enviaron", () => {
+    expect(latestReadableId([msg(1), msg(2), msg("local-1", 2, { localStatus: "sending" })])).toBe(2);
+    expect(latestReadableId([msg("local-1", 2, { localStatus: "failed" })])).toBeNull();
+    expect(latestReadableId([])).toBeNull();
   });
 
   it("findFirstUnreadId devuelve el primer mensaje ajeno posterior a la marca", () => {
-    const messages = [
-      msg(1, "2026-10-14T12:00:00Z"),
-      msg(2, "2026-10-14T12:10:00Z", 2),
-      msg(3, "2026-10-14T12:11:00Z", 1)
-    ];
-    const seen = Date.parse("2026-10-14T12:05:00Z");
+    const messages = [msg(1), msg(2, 2), msg(3, 1)];
 
-    expect(findFirstUnreadId(messages, seen, 2)).toBe(3);
-    expect(findFirstUnreadId(messages, seen, 99)).toBe(2);
+    expect(findFirstUnreadId(messages, 1, 2)).toBe(3);
+    expect(findFirstUnreadId(messages, 1, 99)).toBe(2);
     expect(findFirstUnreadId(messages, null, 2)).toBeNull();
-    expect(findFirstUnreadId(messages, Date.parse("2026-10-15T00:00:00Z"), 2)).toBeNull();
+    expect(findFirstUnreadId(messages, 0, 2)).toBeNull();
+    expect(findFirstUnreadId(messages, 3, 2)).toBeNull();
   });
 });

@@ -37,7 +37,7 @@ const renderList = (messages, props = {}) =>
       status="ready"
       messages={messages}
       currentUserId={2}
-      lastSeen={null}
+      lastReadMessageId={null}
       reactions={{}}
       onToggleReaction={vi.fn()}
       onReply={vi.fn()}
@@ -88,7 +88,7 @@ describe("MessageList", () => {
         status="ready"
         messages={[message(1, "Uno", 0), message(2, "Dos", 1), message(3, "Tres", 2)]}
         currentUserId={2}
-        lastSeen={null}
+        lastReadMessageId={null}
         reactions={{}}
         onToggleReaction={vi.fn()}
         onReply={vi.fn()}
@@ -113,7 +113,7 @@ describe("MessageList", () => {
         status="ready"
         messages={[message(1, "Uno", 0), { ...message("local-1", "Mío", 5, bruno), clientId: "local-1", localStatus: "sending" }]}
         currentUserId={2}
-        lastSeen={null}
+        lastReadMessageId={null}
         reactions={{}}
         onToggleReaction={vi.fn()}
         onReply={vi.fn()}
@@ -127,10 +127,10 @@ describe("MessageList", () => {
 
   describe("separador de mensajes nuevos", () => {
     const messages = [message(1, "Viejo", 0), message(2, "Nuevo de Ana", 10), message(3, "Otro nuevo", 11)];
-    const lastSeen = Date.parse(at(5));
+    const lastReadMessageId = 1;
 
-    it("aparece antes del primer mensaje ajeno posterior a la última visita y empieza el scroll ahí", () => {
-      renderList(messages, { lastSeen });
+    it("aparece antes del primer mensaje ajeno posterior a la marca de lectura y empieza el scroll ahí", () => {
+      renderList(messages, { lastReadMessageId });
 
       expect(screen.getByRole("separator", { name: "Mensajes nuevos" })).toBeInTheDocument();
       expect(mock.props.initialTopMostItemIndex).toEqual({ index: 1, align: "start" });
@@ -138,13 +138,13 @@ describe("MessageList", () => {
     });
 
     it("no cuenta como nuevos los mensajes propios", () => {
-      renderList([message(1, "Viejo", 0), message(2, "Mío", 10, bruno)], { lastSeen });
+      renderList([message(1, "Viejo", 0), message(2, "Mío", 10, bruno)], { lastReadMessageId });
 
       expect(screen.queryByRole("separator")).not.toBeInTheDocument();
     });
 
     it("no aparece si nunca se había abierto la conversación", () => {
-      renderList(messages, { lastSeen: null });
+      renderList(messages, { lastReadMessageId: null });
 
       expect(screen.queryByRole("separator")).not.toBeInTheDocument();
     });
