@@ -13,10 +13,14 @@ vi.mock("react-virtuoso", async () => {
     mock.props = props;
     React.useImperativeHandle(ref, () => ({ scrollToIndex: mock.scrollToIndex }));
 
+    const first = props.firstItemIndex ?? 0;
+    const Header = props.components?.Header;
+
     return (
       <div role="log" aria-label="Mensajes">
+        {Header && <Header context={props.context} />}
         {props.data.map((item, index) => (
-          <div key={props.computeItemKey(index, item)}>{props.itemContent(index, item)}</div>
+          <div key={props.computeItemKey(first + index, item)}>{props.itemContent(first + index, item)}</div>
         ))}
       </div>
     );
@@ -123,6 +127,92 @@ describe("MessageList", () => {
     );
 
     expect(mock.scrollToIndex).toHaveBeenCalledWith({ index: "LAST", align: "end", behavior: "smooth" });
+  });
+
+  describe("historial paginado", () => {
+    const page = [message(10, "Diez", 10), message(11, "Once", 11, bruno)];
+    const older = [message(8, "Ocho", 8), message(9, "Nueve", 9)];
+
+    it("pide la página anterior al llegar arriba si hay más historial", () => {
+      const onLoadOlder = vi.fn();
+      renderList(page, { hasMore: true, onLoadOlder });
+
+      act(() => mock.props.startReached());
+
+      expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    });
+
+    it("no pide nada al llegar arriba si ya está todo el historial o hay una carga en curso", () => {
+      const onLoadOlder = vi.fn();
+      const { rerender } = renderList(page, { hasMore: false, onLoadOlder });
+
+      act(() => mock.props.startReached());
+      rerender(<MessageList status="ready" messages={page} currentUserId={2} reactions={{}} hasMore olderStatus="loading" onLoadOlder={onLoadOlder} />);
+      act(() => mock.props.startReached());
+
+      expect(onLoadOlder).not.toHaveBeenCalled();
+    });
+
+    it("muestra un esqueleto arriba mientras haya mensajes anteriores y lo anuncia al cargar", () => {
+      const { rerender } = renderList(page, { hasMore: true });
+
+      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "false");
+
+      rerender(<MessageList status="ready" messages={page} currentUserId={2} reactions={{}} hasMore olderStatus="loading" />);
+
+      expect(screen.getByRole("status")).toHaveAttribute("aria-busy", "true");
+      expect(screen.getByText("Cargando mensajes anteriores...")).toBeInTheDocument();
+    });
+
+    it("sin más historial no muestra el esqueleto", () => {
+      renderList(page, { hasMore: false });
+
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("si falla la carga ofrece reintentar", async () => {
+      const onLoadOlder = vi.fn();
+      renderList(page, { hasMore: true, olderStatus: "error", onLoadOlder });
+      const user = userEvent.setup();
+
+      expect(screen.getByRole("alert")).toHaveTextContent("No se pudieron cargar los mensajes anteriores.");
+      await user.click(screen.getByRole("button", { name: "Reintentar" }));
+
+      expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    });
+
+    it("al anteponer una página corre firstItemIndex para que la vista no salte", () => {
+      const { rerender } = renderList(page, { hasMore: true });
+      const start = mock.props.firstItemIndex;
+
+      rerender(<MessageList status="ready" messages={[...older, ...page]} currentUserId={2} reactions={{}} hasMore={false} />);
+
+      expect(mock.props.firstItemIndex).toBe(start - older.length);
+      expect(screen.getAllByText(/Ocho|Nueve|Diez|Once/).map((node) => node.textContent)).toEqual([
+        "Ocho",
+        "Nueve",
+        "Diez",
+        "Once"
+      ]);
+    });
+
+    it("los mensajes anteriores no cuentan como nuevos en el botón", async () => {
+      const { rerender } = renderList(page, { hasMore: true });
+      setAtBottom(false);
+      await screen.findByRole("button", { name: /ir al último mensaje/i });
+
+      rerender(<MessageList status="ready" messages={[...older, ...page]} currentUserId={2} reactions={{}} />);
+
+      expect(screen.queryByLabelText(/mensajes? nuevos?/)).not.toBeInTheDocument();
+    });
+
+    it("agrupa el primer mensaje cargado con el anterior del mismo remitente al anteponer la página", () => {
+      const { rerender } = renderList(page, { hasMore: true });
+
+      rerender(<MessageList status="ready" messages={[message(9, "Nueve", 9), ...page]} currentUserId={2} reactions={{}} />);
+
+      expect(screen.getAllByText("Ana Pérez")).toHaveLength(1);
+    });
   });
 
   describe("separador de mensajes nuevos", () => {
