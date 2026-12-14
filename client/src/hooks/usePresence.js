@@ -47,7 +47,7 @@ export const usePresence = (workspaceId, onOtherEvent) => {
       if (current === generation) pendingChanges = null;
     };
 
-    const close = openRealtime(presenceService.realtimePath(workspaceId), {
+    const { close } = openRealtime(presenceService.realtimePath(workspaceId), {
       onEvent: (event) => {
         if (!active) return;
 

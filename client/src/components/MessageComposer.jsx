@@ -18,7 +18,7 @@ const FORMAT_BUTTONS = [
   { format: "block", label: "Bloque de código", content: <code>{"{ }"}</code> }
 ];
 
-const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply }) => {
+const MessageComposer = ({ placeholder, onSend, onBodyChange, disabled, replyTo, onCancelReply }) => {
   const [body, setBody] = useState("");
   const [files, setFiles] = useState([]);
   const [fileErrors, setFileErrors] = useState([]);
@@ -216,7 +216,10 @@ const MessageComposer = ({ placeholder, onSend, disabled, replyTo, onCancelReply
           placeholder={placeholder}
           rows={1}
           value={body}
-          onChange={(event) => setBody(event.target.value)}
+          onChange={(event) => {
+            setBody(event.target.value);
+            onBodyChange?.(event.target.value);
+          }}
           onKeyDown={handleKeyDown}
           onPaste={handlePaste}
           disabled={disabled}

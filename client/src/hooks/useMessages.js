@@ -8,7 +8,9 @@ import { useResource } from "./useResource";
 let sequence = 0;
 const newClientId = () => `local-${Date.now()}-${++sequence}`;
 
-const attachmentCount = (message) => message.attachments?.length ?? 0;
+const MESSAGE_EVENTS = new Set(["message.created", "message.deleted"]);
+
+const attachmentCount =(message) => message.attachments?.length ?? 0;
 
 const isOwnEcho = (draft, message, userId) =>
   draft.localStatus === "sending" &&
@@ -63,7 +65,8 @@ export const useMessages = ({
   removeMessage,
   currentUser,
   realtimePath = null,
-  onAccessLost = null
+  onAccessLost = null,
+  onSignal = null
 }) => {
   const { status, data, error, reload, setData } = useResource(loadMessages);
   const [connection, setConnection] = useState(realtimePath ? "connecting" : "idle");
@@ -73,6 +76,8 @@ export const useMessages = ({
   const userRef = useRef(currentUser);
   const statusRef = useRef(status);
   const accessLostRef = useRef(onAccessLost);
+  const signalRef = useRef(onSignal);
+  const publishRef = useRef(null);
   const pendingEventsRef = useRef([]);
   const deletedIdsRef = useRef(new Set());
 
@@ -83,6 +88,7 @@ export const useMessages = ({
     userRef.current = currentUser;
     statusRef.current = status;
     accessLostRef.current = onAccessLost;
+    signalRef.current = onSignal;
   });
 
   const messages = Array.isArray(data) ? data : [];
@@ -118,11 +124,13 @@ export const useMessages = ({
       } catch {}
     };
 
-    const close = openRealtime(realtimePath, {
+    const { close, send } = openRealtime(realtimePath, {
       onEvent: (event) => {
         if (!active) return;
 
-        if (statusRef.current === "ready") {
+        if (!MESSAGE_EVENTS.has(event.event)) {
+          signalRef.current?.(event);
+        } else if (statusRef.current === "ready") {
           setData((previous) => applyEvent(previous ?? [], event, userRef.current?.id));
         } else {
           pendingEventsRef.current.push(event);
@@ -137,12 +145,17 @@ export const useMessages = ({
       }
     });
 
+    publishRef.current = send;
+
     return () => {
       active = false;
       pendingEventsRef.current = [];
+      publishRef.current = null;
       close();
     };
   }, [realtimePath, setData, reload]);
+
+  const publish = useCallback((payload) => publishRef.current?.(payload) ?? false, []);
 
   const deliver = useCallback(
     async (body, files, clientId) => {
@@ -233,5 +246,5 @@ export const useMessages = ({
     [setData]
   );
 
-  return { status, messages, error, reload, send, retry, discard, remove, connection };
+  return { status, messages, error, reload, send, retry, discard, remove, connection, publish };
 };

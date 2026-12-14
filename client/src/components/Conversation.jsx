@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useState } from "react";
 import { messageService } from "../services";
 import { useMessages } from "../hooks/useMessages";
 import { useReactions } from "../hooks/useReactions";
+import { useTypingNotifier, useTypingPeople } from "../hooks/useTyping";
 import { latestTimestamp, readLastSeen, writeLastSeen } from "../utils/lastSeen";
 import { toPlainText } from "../utils/messageFormat";
 import ConfirmDialog from "./ConfirmDialog";
@@ -31,19 +32,21 @@ const Conversation = ({
   storageKey,
   realtimePath,
   onAccessLost,
-  headerActions = null,
-  typingNames = []
+  headerActions = null
 }) => {
   const titleId = useId();
   const currentUserId = currentUser?.id ?? null;
-  const { status, messages, error, reload, send, retry, discard, remove, connection } = useMessages({
+  const typingPeople = useTypingPeople(currentUserId);
+  const { status, messages, error, reload, send, retry, discard, remove, connection, publish } = useMessages({
     loadMessages,
     sendMessage,
     removeMessage: messageService.remove,
     currentUser,
     realtimePath,
-    onAccessLost
+    onAccessLost,
+    onSignal: typingPeople.receive
   });
+  const typingNotifier = useTypingNotifier(publish);
   const { reactions, toggle } = useReactions(storageKey, currentUserId);
   const [lastSeen] = useState(() => readLastSeen(storageKey));
   const [replyTo, setReplyTo] = useState(null);
@@ -66,6 +69,7 @@ const Conversation = ({
     const text = replyTo ? `> ${replyTo.name}: ${replyTo.snippet}\n${body}` : body;
 
     setReplyTo(null);
+    typingNotifier.stop();
 
     return send(text, files);
   };
@@ -102,10 +106,11 @@ const Conversation = ({
         onDiscard={discard}
         onDelete={setMessageToDelete}
       />
-      <TypingIndicator names={typingNames} />
+      <TypingIndicator names={typingPeople.names} />
       <MessageComposer
         placeholder={placeholder}
         onSend={handleSend}
+        onBodyChange={typingNotifier.change}
         disabled={status !== "ready"}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}

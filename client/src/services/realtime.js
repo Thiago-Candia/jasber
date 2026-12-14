@@ -12,6 +12,7 @@ const buildUrl = (path, token) => `${ENVIRONMENT.WS_URL}${path}?token=${encodeUR
 
 export const openRealtime = (path, { onEvent, onStatus } = {}) => {
   let socket = null;
+  let openSocket = null;
   let retryTimer = null;
   let pingTimer = null;
   let attempt = 0;
@@ -46,6 +47,7 @@ export const openRealtime = (path, { onEvent, onStatus } = {}) => {
 
     current.onopen = () => {
       attempt = 0;
+      openSocket = current;
       onStatus?.("open");
       pingTimer = setInterval(() => current.send(JSON.stringify({ type: "ping" })), PING_INTERVAL_MS);
     };
@@ -63,6 +65,7 @@ export const openRealtime = (path, { onEvent, onStatus } = {}) => {
     };
 
     current.onclose = ({ code }) => {
+      if (openSocket === current) openSocket = null;
       if (stopped || socket !== current) return;
 
       clearInterval(pingTimer);
@@ -100,12 +103,22 @@ export const openRealtime = (path, { onEvent, onStatus } = {}) => {
   onStatus?.("connecting");
   connect();
 
-  return () => {
+  const send = (payload) => {
+    if (stopped || !openSocket) return false;
+
+    openSocket.send(JSON.stringify(payload));
+    return true;
+  };
+
+  const close = () => {
     if (stopped) return;
 
     stopped = true;
+    openSocket = null;
     clearTimers();
     window.removeEventListener("online", retryNow);
     socket?.close();
   };
+
+  return { close, send };
 };
