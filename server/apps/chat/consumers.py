@@ -1,5 +1,6 @@
 import asyncio
 import time
+from collections import deque
 from urllib.parse import parse_qs
 
 from channels.db import database_sync_to_async
@@ -13,6 +14,10 @@ from apps.workspaces.models import Workspace
 
 CLOSE_UNAUTHORIZED = 4401
 CLOSE_NOT_FOUND = 4404
+TYPING = "typing"
+TYPING_REFRESH_INTERVAL = 2
+TYPING_WINDOW = 10
+TYPING_MAX_PER_WINDOW = 10
 
 
 @database_sync_to_async
@@ -100,10 +105,17 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
         await asyncio.sleep(max(0, expires_at - time.time()))
         await self.close(code=CLOSE_UNAUTHORIZED)
 
+    async def received(self, content):
+        pass
+
     async def receive_json(self, content, **kwargs):
-        if isinstance(content, dict) and content.get("type") == "ping":
+        if not isinstance(content, dict):
+            return
+        if content.get("type") == "ping":
             await self.heartbeat()
             await self.send_json({"event": "pong"})
+            return
+        await self.received(content)
 
     async def access_changed(self, event):
         if not await self.has_access():
@@ -112,6 +124,12 @@ class RealtimeConsumer(AsyncJsonWebsocketConsumer):
 
 class ChannelConsumer(RealtimeConsumer):
     channel_id = None
+    is_typing = False
+    typing_since = None
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.typing_broadcasts = deque()
 
     async def _resolve_channel_id(self):
         return int(self.scope["url_route"]["kwargs"]["channel_id"])
@@ -133,6 +151,42 @@ class ChannelConsumer(RealtimeConsumer):
 
     async def channel_deleted(self, event):
         await self.close(code=CLOSE_NOT_FOUND)
+
+    async def received(self, content):
+        if content.get("type") == TYPING:
+            typing = content.get("typing") is True
+            if self._typing_allowed(typing):
+                await self._set_typing(typing)
+
+    async def closed(self):
+        if self.is_typing:
+            await self._set_typing(False)
+
+    def _typing_allowed(self, typing):
+        now = time.monotonic()
+        if typing == self.is_typing and (not typing or now - self.typing_since < TYPING_REFRESH_INTERVAL):
+            return False
+        while self.typing_broadcasts and now - self.typing_broadcasts[0] >= TYPING_WINDOW:
+            self.typing_broadcasts.popleft()
+        return len(self.typing_broadcasts) < TYPING_MAX_PER_WINDOW
+
+    async def _set_typing(self, typing):
+        now = time.monotonic()
+        self.typing_broadcasts.append(now)
+        if typing:
+            self.typing_since = now
+        self.is_typing = typing
+        await self.channel_layer.group_send(
+            group_name(self.channel_id),
+            {"type": "typing.changed", "user_id": self.user.id, "name": self.user.name, "typing": typing},
+        )
+
+    async def typing_changed(self, event):
+        if event["user_id"] == self.user.id:
+            return
+        await self.send_json(
+            {"event": "typing.changed", "user_id": event["user_id"], "name": event["name"], "typing": event["typing"]}
+        )
 
 
 class DirectMessageConsumer(ChannelConsumer):
