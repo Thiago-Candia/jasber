@@ -36,7 +36,20 @@ const Conversation = ({
 }) => {
   const titleId = useId();
   const currentUserId = currentUser?.id ?? null;
-  const { status, messages, error, reload, send, retry, discard, remove, connection } = useMessages({
+  const {
+    status,
+    messages,
+    error,
+    reload,
+    send,
+    retry,
+    discard,
+    remove,
+    connection,
+    hasMore,
+    olderStatus,
+    loadOlder
+  } = useMessages({
     loadMessages,
     sendMessage,
     removeMessage: messageService.remove,
@@ -101,6 +114,9 @@ const Conversation = ({
         onRetrySend={retry}
         onDiscard={discard}
         onDelete={setMessageToDelete}
+        hasMore={hasMore}
+        olderStatus={olderStatus}
+        onLoadOlder={loadOlder}
       />
       <TypingIndicator names={typingNames} />
       <MessageComposer

@@ -18,7 +18,7 @@ const parseBody = async (response) => {
   return response.json().catch(() => null);
 };
 
-export const httpClient = async (path, { method = "GET", body, auth = true, responseType = "json" } = {}) => {
+export const httpClient = async (path, { method = "GET", body, auth = true, responseType = "json", withHeaders = false } = {}) => {
   const isFormData = body instanceof FormData
   const hasBody = body !== undefined && body !== null
   const token = getToken();
@@ -54,7 +54,7 @@ export const httpClient = async (path, { method = "GET", body, auth = true, resp
     throw new ServerError(errors.join(". ") || `Error inesperado del servidor (${response.status})`, response.status, errors);
   }
 
-  return data;
+  return withHeaders ? { data, headers: response.headers } : data;
 };
 
 export const api = {

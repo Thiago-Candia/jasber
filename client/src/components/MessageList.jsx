@@ -1,6 +1,6 @@
 import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
 import { findFirstUnreadId } from "../utils/lastSeen";
 import Message from "./Message";
@@ -15,10 +15,73 @@ const startsGroup = (message, previous) => {
   return new Date(message.created_at) - new Date(previous.created_at) > GROUP_WINDOW_MS;
 };
 
+const START_INDEX = 1_000_000;
+const OLDER_SKELETON_ROWS = [
+  { name: 20, lines: [72] },
+  { name: 16, lines: [84, 46] }
+];
+
 const keyOf = (message) => message.clientId ?? message.id;
 
 const Spacer = () => <div className="message-list__spacer" />;
-const virtuosoComponents = { Header: Spacer, Footer: Spacer };
+
+const OlderMessagesSkeleton = ({ loading }) => (
+  <div className="message-list__older" role="status" aria-busy={loading}>
+    {loading && <span className="visually-hidden">Cargando mensajes anteriores...</span>}
+    {OLDER_SKELETON_ROWS.map((row, index) => (
+      <div key={index} className="skeleton-message" aria-hidden="true">
+        <span className="skeleton skeleton--avatar" />
+        <div className="skeleton-message__lines">
+          <span className="skeleton skeleton--line" style={{ width: `${row.name}%` }} />
+          {row.lines.map((width, lineIndex) => (
+            <span key={lineIndex} className="skeleton skeleton--line" style={{ width: `${width}%` }} />
+          ))}
+        </div>
+      </div>
+    ))}
+  </div>
+);
+
+const ListHeader = ({ context }) => {
+  if (context?.olderStatus === "error") {
+    return (
+      <div className="message-list__older message-list__older--error" role="alert">
+        <span>No se pudieron cargar los mensajes anteriores.</span>
+        <button type="button" className="button button--secondary" onClick={context.onLoadOlder}>
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
+  if (context?.hasMore) return <OlderMessagesSkeleton loading={context.olderStatus === "loading"} />;
+
+  return <Spacer />;
+};
+
+const virtuosoComponents = { Header: ListHeader, Footer: Spacer };
+
+const appendedCount = (messages, previousLastKey) => {
+  if (previousLastKey == null) return 0;
+
+  const index = messages.findLastIndex((message) => keyOf(message) === previousLastKey);
+
+  return index === -1 ? 0 : messages.length - 1 - index;
+};
+
+const useFirstItemIndex = (messages) => {
+  const firstKey = messages.length > 0 ? keyOf(messages[0]) : null;
+  const [anchor, setAnchor] = useState({ firstKey, firstItemIndex: START_INDEX });
+
+  if (anchor.firstKey === firstKey) return anchor.firstItemIndex;
+
+  const shift = messages.findIndex((message) => keyOf(message) === anchor.firstKey);
+  const firstItemIndex = shift > 0 ? anchor.firstItemIndex - shift : anchor.firstItemIndex;
+
+  setAnchor({ firstKey, firstItemIndex });
+
+  return firstItemIndex;
+};
 const followOutput = (isAtBottom) => (isAtBottom ? "smooth" : false);
 
 const JumpToLatest = ({ unseen, onClick }) => (
@@ -52,11 +115,15 @@ const LoadedMessageList = ({
   onReply,
   onRetrySend,
   onDiscard,
-  onDelete
+  onDelete,
+  hasMore = false,
+  olderStatus = "idle",
+  onLoadOlder
 }) => {
   const virtuosoRef = useRef(null);
   const atBottomRef = useRef(true);
-  const previousLengthRef = useRef(messages.length);
+  const previousLastKeyRef = useRef(messages.length > 0 ? keyOf(messages[messages.length - 1]) : null);
+  const firstItemIndex = useFirstItemIndex(messages);
   const animatedRef = useRef(new Set());
   const [initialKeys] = useState(() => new Set(messages.map(keyOf)));
   const [firstUnreadId] = useState(() => findFirstUnreadId(messages, lastSeen, currentUserId));
@@ -73,8 +140,8 @@ const LoadedMessageList = ({
   }, []);
 
   useEffect(() => {
-    const added = messages.length - previousLengthRef.current;
-    previousLengthRef.current = messages.length;
+    const added = appendedCount(messages, previousLastKeyRef.current);
+    previousLastKeyRef.current = messages.length > 0 ? keyOf(messages[messages.length - 1]) : null;
     if (added <= 0) return;
 
     if (messages[messages.length - 1].localStatus) {
@@ -90,16 +157,24 @@ const LoadedMessageList = ({
     if (atBottom) setUnseen(0);
   }, []);
 
+  const headerContext = useMemo(() => ({ hasMore, olderStatus, onLoadOlder }), [hasMore, olderStatus, onLoadOlder]);
+
+  const handleStartReached = useCallback(() => {
+    if (hasMore && olderStatus === "idle") onLoadOlder?.();
+  }, [hasMore, olderStatus, onLoadOlder]);
+
   const renderItem = (index, message) => {
     const key = keyOf(message);
-    const isGroupStart = message.id === firstUnreadId || startsGroup(message, messages[index - 1]);
+    const position = index - firstItemIndex;
+    const isOlderPage = index < START_INDEX;
+    const isGroupStart = message.id === firstUnreadId || startsGroup(message, messages[position - 1]);
 
     return (
       <Message
         message={message}
         isGroupStart={isGroupStart}
         showUnreadDivider={message.id === firstUnreadId}
-        animateEntry={!initialKeys.has(key) && !animatedRef.current.has(key)}
+        animateEntry={!isOlderPage && !initialKeys.has(key) && !animatedRef.current.has(key)}
         onEntryAnimated={() => animatedRef.current.add(key)}
         reactions={reactions[message.id]}
         currentUserId={currentUserId}
@@ -120,8 +195,11 @@ const LoadedMessageList = ({
           role="log"
           aria-label="Mensajes"
           data={messages}
+          firstItemIndex={firstItemIndex}
           computeItemKey={(index, message) => keyOf(message)}
           initialTopMostItemIndex={initialIndex}
+          startReached={handleStartReached}
+          context={headerContext}
           followOutput={followOutput}
           atBottomStateChange={handleAtBottomChange}
           atBottomThreshold={BOTTOM_THRESHOLD}

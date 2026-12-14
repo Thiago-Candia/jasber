@@ -36,20 +36,44 @@ const applyEvent = (list, event, userId) => {
   );
 };
 
-const mergeHistory = (fetched, local) => {
-  const clientIds = new Map(local.filter((item) => !item.localStatus).map((item) => [item.id, item.clientId]));
-  const fetchedIds = new Set(fetched.map((item) => item.id));
-  const history = fetched.map((item) => (clientIds.get(item.id) ? { ...item, clientId: clientIds.get(item.id) } : item));
-
-  return [...history, ...local.filter((item) => item.localStatus && !fetchedIds.has(item.id))];
-};
-
 const timeOf = (message) => Date.parse(message.created_at) || 0;
 
 const comesAfter = (item, message) =>
   Boolean(item.localStatus) ||
   timeOf(item) > timeOf(message) ||
   (timeOf(item) === timeOf(message) && Number(item.id) > Number(message.id));
+
+export const toPage = (result) =>
+  Array.isArray(result)
+    ? { messages: result, hasMore: false }
+    : { messages: Array.isArray(result?.messages) ? result.messages : [], hasMore: Boolean(result?.hasMore) };
+
+const oldestSavedId = (list) => list.find((item) => !item.localStatus)?.id ?? null;
+
+const keepsLoadedHistory = (fetched, saved) =>
+  fetched.length > 0 && saved.some((item) => fetched.some((message) => message.id === item.id));
+
+export const mergeHistory = (fetched, local, { hasMore = false } = {}) => {
+  const saved = local.filter((item) => !item.localStatus);
+  const clientIds = new Map(saved.map((item) => [item.id, item.clientId]));
+  const fetchedIds = new Set(fetched.map((item) => item.id));
+  const history = fetched.map((item) => (clientIds.get(item.id) ? { ...item, clientId: clientIds.get(item.id) } : item));
+  const older =
+    hasMore && keepsLoadedHistory(fetched, saved)
+      ? saved.filter((item) => !fetchedIds.has(item.id) && comesAfter(fetched[0], item))
+      : [];
+
+  return [...older, ...history, ...local.filter((item) => item.localStatus && !fetchedIds.has(item.id))];
+};
+
+export const prependOlder = (list, older, before) => {
+  if (oldestSavedId(list) !== before) return list;
+
+  const ids = new Set(list.map((item) => item.id));
+  const fresh = older.filter((item) => !ids.has(item.id));
+
+  return fresh.length > 0 ? [...fresh, ...list] : list;
+};
 
 const insertInOrder = (list, message) => {
   const position = list.findIndex((item) => comesAfter(item, message));
@@ -65,9 +89,18 @@ export const useMessages = ({
   realtimePath = null,
   onAccessLost = null
 }) => {
-  const { status, data, error, reload, setData } = useResource(loadMessages);
-  const [connection, setConnection] = useState(realtimePath ? "connecting" : "idle");
   const loadRef = useRef(loadMessages);
+  const [hasMore, setHasMore] = useState(false);
+  const [olderStatus, setOlderStatus] = useState("idle");
+  const { status, data, error, reload, setData } = useResource(async () => {
+    const page = toPage(await loadRef.current());
+
+    setHasMore(page.hasMore);
+    setOlderStatus("idle");
+
+    return page.messages;
+  });
+  const [connection, setConnection] = useState(realtimePath ? "connecting" : "idle");
   const sendRef = useRef(sendMessage);
   const removeRef = useRef(removeMessage);
   const userRef = useRef(currentUser);
@@ -75,6 +108,8 @@ export const useMessages = ({
   const accessLostRef = useRef(onAccessLost);
   const pendingEventsRef = useRef([]);
   const deletedIdsRef = useRef(new Set());
+  const hasMoreRef = useRef(hasMore);
+  const loadingOlderRef = useRef(false);
 
   useEffect(() => {
     loadRef.current = loadMessages;
@@ -83,6 +118,7 @@ export const useMessages = ({
     userRef.current = currentUser;
     statusRef.current = status;
     accessLostRef.current = onAccessLost;
+    hasMoreRef.current = hasMore;
   });
 
   const messages = Array.isArray(data) ? data : [];
@@ -108,13 +144,16 @@ export const useMessages = ({
 
     const resync = async () => {
       try {
-        const fetched = await loadRef.current();
+        const page = toPage(await loadRef.current());
 
-        if (!active || !Array.isArray(fetched)) return;
+        if (!active) return;
 
-        const visible = fetched.filter((item) => !deletedIdsRef.current.has(item.id));
+        const visible = page.messages.filter((item) => !deletedIdsRef.current.has(item.id));
+        const previous = messagesRef.current;
+        const keepsOlder = page.hasMore && keepsLoadedHistory(visible, previous.filter((item) => !item.localStatus));
 
-        setData((previous) => mergeHistory(visible, previous ?? []));
+        setData((list) => mergeHistory(visible, list ?? [], { hasMore: page.hasMore }));
+        if (!keepsOlder) setHasMore(page.hasMore);
       } catch {}
     };
 
@@ -143,6 +182,28 @@ export const useMessages = ({
       close();
     };
   }, [realtimePath, setData, reload]);
+
+  const loadOlder = useCallback(async () => {
+    const before = oldestSavedId(messagesRef.current);
+
+    if (!hasMoreRef.current || loadingOlderRef.current || before == null || statusRef.current !== "ready") return;
+
+    loadingOlderRef.current = true;
+    setOlderStatus("loading");
+
+    try {
+      const page = toPage(await loadRef.current({ before }));
+      const older = page.messages.filter((item) => !deletedIdsRef.current.has(item.id));
+
+      setData((previous) => prependOlder(previous ?? [], older, before));
+      setHasMore(page.hasMore);
+      setOlderStatus("idle");
+    } catch {
+      setOlderStatus("error");
+    } finally {
+      loadingOlderRef.current = false;
+    }
+  }, [setData]);
 
   const deliver = useCallback(
     async (body, files, clientId) => {
@@ -233,5 +294,18 @@ export const useMessages = ({
     [setData]
   );
 
-  return { status, messages, error, reload, send, retry, discard, remove, connection };
+  return {
+    status,
+    messages,
+    error,
+    reload,
+    send,
+    retry,
+    discard,
+    remove,
+    connection,
+    hasMore,
+    olderStatus,
+    loadOlder
+  };
 };

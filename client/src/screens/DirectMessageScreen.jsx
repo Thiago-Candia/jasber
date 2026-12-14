@@ -28,7 +28,7 @@ const DirectMessageScreen = () => {
       subtitle={isSelf ? "Tu espacio personal: notas y borradores" : member.email}
       presence={presence[member.id]}
       placeholder={`Escribe un mensaje a ${member.name}`}
-      loadMessages={() => directMessageService.getMessages(workspace.id, member.id)}
+      loadMessages={(cursor) => directMessageService.getMessages(workspace.id, member.id, cursor)}
       sendMessage={(body, files) => directMessageService.sendMessage(workspace.id, member.id, body, files)}
       realtimePath={directMessageService.realtimePath(workspace.id, member.id)}
       onAccessLost={onAccessLost}

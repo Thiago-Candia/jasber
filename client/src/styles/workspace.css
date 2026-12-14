@@ -273,6 +273,22 @@
   height: 0.75rem;
 }
 
+.message-list__older {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1rem 1.5rem 0.5rem;
+}
+
+.message-list__older--error {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
 .message-list--centered {
   display: flex;
   align-items: flex-start;
@@ -449,6 +465,11 @@
 
   .message {
     padding: 0.15rem 1rem;
+  }
+
+  .message-list__older {
+    padding-left: 1rem;
+    padding-right: 1rem;
   }
 }
 

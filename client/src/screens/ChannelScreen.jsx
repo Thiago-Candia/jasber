@@ -33,7 +33,7 @@ const ChannelScreen = () => {
       title={`# ${channel.name}`}
       subtitle="Canal del espacio de trabajo"
       placeholder={`Escribe un mensaje en #${channel.name}`}
-      loadMessages={() => channelService.getMessages(channel.id)}
+      loadMessages={(cursor) => channelService.getMessages(channel.id, cursor)}
       sendMessage={(body, files) => channelService.sendMessage(channel.id, body, files)}
       realtimePath={channelService.realtimePath(channel.id)}
       onAccessLost={onAccessLost}
