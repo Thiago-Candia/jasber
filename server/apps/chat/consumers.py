@@ -7,7 +7,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from apps.chat import presence
 from apps.chat.models import Channel
-from apps.chat.realtime import group_name, user_group_name, workspace_group_name
+from apps.chat.realtime import group_name, user_group_name, workspace_group_name, workspace_user_group_name
 from apps.core.tokens import decode, user_from_token
 from apps.workspaces.models import Workspace
 
@@ -148,7 +148,7 @@ class WorkspaceConsumer(RealtimeConsumer):
         self.workspace_id = int(self.scope["url_route"]["kwargs"]["workspace_id"])
         if not await self.has_access():
             return None
-        return (workspace_group_name(self.workspace_id),)
+        return (workspace_group_name(self.workspace_id), workspace_user_group_name(self.workspace_id, self.user.id))
 
     async def has_access(self):
         return await _is_member(self.user, self.workspace_id)
@@ -164,3 +164,8 @@ class WorkspaceConsumer(RealtimeConsumer):
 
     async def presence_changed(self, event):
         await self.send_json({"event": "presence.changed", "user_id": event["user_id"], "status": event["status"]})
+
+    async def message_notified(self, event):
+        if event["author_id"] == self.user.id:
+            return
+        await self.send_json({"event": "message.notified", "channel": event["channel"], "message": event["message"]})

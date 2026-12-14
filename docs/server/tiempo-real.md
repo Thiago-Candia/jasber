@@ -10,7 +10,7 @@ ws(s)://<host>/ws/workspaces/<id>/?token=<jwt>
 
 - La ruta de mensajes directos replica la de la API REST: el cliente conoce el workspace y la persona, pero no el id del canal directo. `DirectMessageConsumer` lo resuelve con `Channel.direct_between` (creándolo si no existe) y después se comporta igual que el de canales: mismos eventos, grupos y códigos de cierre.
 - Si quien se conecta no es miembro del workspace, o la otra persona no lo es, el socket se cierra con `4404`.
-- `ws/workspaces/<id>/` es el socket del workspace (`WorkspaceConsumer`): el cliente lo abre mientras el workspace está en pantalla, sin importar qué conversación tenga abierta. Por él llega la presencia (ver [Presencia](#presencia)). Si quien se conecta no es miembro, se cierra con `4404`.
+- `ws/workspaces/<id>/` es el socket del workspace (`WorkspaceConsumer`): el cliente lo abre mientras el workspace está en pantalla, sin importar qué conversación tenga abierta. Por él llegan la presencia (ver [Presencia](#presencia)) y los avisos de mensajes nuevos (ver [Avisos de mensajes](#avisos-de-mensajes)). Si quien se conecta no es miembro, se cierra con `4404`.
 
 - Los navegadores no permiten headers en WebSocket, por eso el JWT viaja en el query string.
 - El frontend vive en otro origen (otro servicio de Railway): el WebSocket acepta los mismos orígenes que CORS (`OriginValidator` en `config/asgi.py`).
@@ -41,9 +41,10 @@ Eventos que envía el servidor:
 {"event": "message.created", "message": { "...": "mismo JSON que la API REST" }}
 {"event": "message.deleted", "message_id": 123}
 {"event": "presence.changed", "user_id": 7, "status": "online"}
+{"event": "message.notified", "channel": {"id": 3, "kind": "public", "name": "general"}, "message": { "...": "mismo JSON que la API REST" }}
 ```
 
-`presence.changed` solo llega por el socket del workspace; los de mensajes solo por los sockets de canal y de directo.
+`presence.changed` y `message.notified` solo llegan por el socket del workspace; `message.created` y `message.deleted` solo por los sockets de canal y de directo.
 
 ## Consumers (`apps/chat/consumers.py`)
 
@@ -51,7 +52,7 @@ Eventos que envía el servidor:
 
 | Paso | Para qué | `ChannelConsumer` / `DirectMessageConsumer` | `WorkspaceConsumer` |
 |---|---|---|---|
-| `authorize()` | Grupos propios del socket, o `None` para cerrar con `4404`. | `channel_<id>` si el canal es accesible. | `workspace_<id>` si es miembro. |
+| `authorize()` | Grupos propios del socket, o `None` para cerrar con `4404`. | `channel_<id>` si el canal es accesible. | `workspace_<id>` y `workspace_<id>_user_<user_id>` si es miembro. |
 | `has_access()` | Revalidar el acceso al recibir `access.changed`. | `Channel.objects.accessible_by`. | Membresía en el workspace. |
 | `opened()` / `closed()` | Ganchos al aceptar y al desconectarse (solo si se había aceptado). | — | Registra y quita la conexión de presencia. |
 | `heartbeat()` | Gancho de cada `ping`. | — | Renueva la conexión de presencia. |
@@ -61,10 +62,22 @@ Eventos que envía el servidor:
 | Grupo | Quiénes | Para qué |
 |---|---|---|
 | `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes y canal borrado. |
-| `workspace_<id>` | Sockets del workspace abiertos por sus miembros | Avisos de presencia (`broadcast_presence_changed`). |
+| `workspace_<id>` | Sockets del workspace abiertos por sus miembros | Avisos de presencia (`broadcast_presence_changed`) y de mensajes en canales públicos (`broadcast_message_notified`). |
+| `workspace_<id>_user_<user_id>` | Sockets del workspace de una persona | Avisos de mensajes en canales privados y directos dirigidos a ella (`broadcast_message_notified`). |
 | `user_<id>` | Sockets de un usuario | Revocar el acceso al instante cuando lo quitan de un workspace o se borra el workspace (`broadcast_access_changed` pide a esos sockets que vuelvan a verificar su acceso). |
 
 Si la capa de canales falla (por ejemplo, Redis caído), el error se registra y la API REST sigue funcionando: el cliente puede caer al polling.
+
+## Avisos de mensajes
+
+Al crear un mensaje, además de `message.created` en `channel_<id>`, `broadcast_message_notified` manda `message.notified` al socket del workspace de cada persona que puede ver el canal, para que el cliente muestre el aviso y el contador aunque tenga abierta otra conversación.
+
+- Canal público: un solo envío a `workspace_<id>`, que ya reúne a todos los que pueden verlo. Así el costo no crece con la cantidad de miembros.
+- Canal privado o directo: un envío al grupo de cada miembro del canal que sigue siendo miembro del workspace (`workspace_<id>_user_<user_id>`), nunca a `workspace_<id>`, para que no llegue a quien no participa. Filtrar por el workspace cierra la ventana en la que alguien recién quitado todavía no procesó `access.changed`. Los destinatarios se calculan después del commit.
+- Quien escribió nunca lo recibe: el evento interno lleva `author_id` y `WorkspaceConsumer` lo descarta para esa persona (en los privados y directos, además, no se le envía). `author_id` no se reenvía al cliente.
+- `channel.kind` permite al cliente distinguir directos: en un directo la conversación es la de `message.sender`. `channel.name` es `null` en los directos.
+- No se guarda nada: los no leídos persistentes quedan para #7.
+- Borrar el mensaje no retira el aviso: `message.deleted` solo viaja por el socket de la conversación, así que el contador, el toast y la notificación del sistema que ya se mostraron quedan.
 
 ## Presencia
 

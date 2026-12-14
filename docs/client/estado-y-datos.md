@@ -42,6 +42,19 @@ Los cambios que no cierran la conversación abierta (un canal renombrado, otro c
 - Aplica cada `presence.changed` al instante. Los que llegan mientras se espera el estado inicial se vuelven a aplicar sobre él, para que una respuesta más vieja no pise un cambio más nuevo. Si el socket se reconecta antes de que llegue la respuesta, solo se usa la del último pedido.
 - Al cambiar de espacio de trabajo se cierra el socket anterior y se empieza sin estados, en vez de mostrar los del espacio anterior.
 - El `ping` de `openRealtime` (cada 25 segundos) es también la señal de vida que el servidor usa para no contar conexiones caídas.
+- Los eventos que no son de presencia los pasa al segundo argumento, `usePresence(workspaceId, onOtherEvent)`, así el mismo socket sirve para los avisos de mensajes sin abrir otro (que contaría como otra conexión de presencia).
+
+## Avisos de mensajes nuevos
+
+`useMessageNotifications(workspaceId, activeKey, openConversation)` recibe los `message.notified` del socket del espacio de trabajo (ver [server/tiempo-real.md](../server/tiempo-real.md#avisos-de-mensajes)). `WorkspaceScreen` le pasa la conversación abierta, deducida de la ruta (`activeConversationKey`), y una función que navega a otra.
+
+- Cada conversación se identifica con una clave `channel:<id>` o `dm:<user_id>` (`utils/notifications.js`). En un directo la clave es la de quien escribió, porque es la persona que aparece en la barra lateral.
+- Si el mensaje es de la conversación abierta y la pestaña está a la vista, solo la marca como reciente. Si no, suma uno a `unreadCounts`, la marca como reciente y muestra un toast (`sonner`) con quién escribió, dónde, un adelanto y la acción "Ver".
+- Con la pestaña en segundo plano y el permiso concedido, también muestra una notificación del sistema (`Notification`). Al hacerle clic enfoca la ventana y abre la conversación. El permiso se pide desde el botón "Activar notificaciones" de la barra lateral, que solo aparece mientras el navegador no tiene una decisión (`default`): pedirlo sin un gesto de la persona lo bloquean varios navegadores.
+- Al abrir una conversación, o al volver a la pestaña con ella abierta (`visibilitychange`), su contador se borra.
+- `activity` guarda un número creciente por conversación con el orden de llegada; `WorkspaceSidebar` lo usa para subir al principio de cada sección la conversación con el mensaje más reciente.
+- Contadores y orden viven en memoria: se pierden al recargar o al cambiar de espacio de trabajo. Persistirlos queda para #7.
+- Limitaciones: Chrome para Android no permite `new Notification(...)` (solo `ServiceWorkerRegistration.showNotification`, y el cliente no registra service worker), así que ahí solo se ven el toast y el contador; el error se ignora. Un mensaje que su autor borra no retira el aviso ya mostrado.
 
 ## Adjuntos
 
