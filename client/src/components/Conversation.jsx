@@ -36,7 +36,7 @@ const Conversation = ({
 }) => {
   const titleId = useId();
   const currentUserId = currentUser?.id ?? null;
-  const { status, messages, error, reload, send, retry, discard, remove, connection } = useMessages({
+  const { status, messages, error, reload, send, retry, discard, remove, updateMessage, connection } = useMessages({
     loadMessages,
     sendMessage,
     removeMessage: messageService.remove,
@@ -44,7 +44,7 @@ const Conversation = ({
     realtimePath,
     onAccessLost
   });
-  const { reactions, toggle } = useReactions(storageKey, currentUserId);
+  const { reactions, toggle } = useReactions({ messages, updateMessage, currentUserId });
   const [lastSeen] = useState(() => readLastSeen(storageKey));
   const [replyTo, setReplyTo] = useState(null);
   const [messageToDelete, setMessageToDelete] = useState(null);

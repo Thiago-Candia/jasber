@@ -17,6 +17,12 @@ const isOwnEcho = (draft, message, userId) =>
   message.sender?.id === userId;
 
 const applyEvent = (list, event, userId) => {
+  if (event.event === "reactions.updated") {
+    return list.some((item) => item.id === event.message_id)
+      ? list.map((item) => (item.id === event.message_id ? { ...item, reactions: event.reactions } : item))
+      : list;
+  }
+
   if (event.event === "message.deleted") {
     return list.some((item) => item.id === event.message_id)
       ? list.filter((item) => item.id !== event.message_id)
@@ -233,5 +239,17 @@ export const useMessages = ({
     [setData]
   );
 
-  return { status, messages, error, reload, send, retry, discard, remove, connection };
+  const updateMessage = useCallback(
+    (messageId, update) =>
+      setData((previous) => {
+        const list = previous ?? [];
+
+        return list.some((item) => item.id === messageId)
+          ? list.map((item) => (item.id === messageId ? update(item) : item))
+          : list;
+      }),
+    [setData]
+  );
+
+  return { status, messages, error, reload, send, retry, discard, remove, updateMessage, connection };
 };
