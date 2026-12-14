@@ -53,6 +53,23 @@ Las rutas de `/api/v1` están en `server/config/api_urls.py`. Siguen el mismo co
 - `status` es `online` (tiene al menos un socket de workspace abierto) o `away` (ninguno). Los cambios posteriores llegan por el evento `presence.changed` del WebSocket; el diseño está en [tiempo-real.md](tiempo-real.md#presencia).
 - Como el resto de las rutas del workspace, quien no es miembro recibe 404.
 
+## Historial de mensajes
+
+`GET /channels/:id/messages` y `GET /workspaces/:id/direct_messages/:user_id` devuelven el historial por páginas, del más viejo al más nuevo dentro de cada página:
+
+| Parámetro | Qué hace |
+|---|---|
+| (ninguno) | Devuelve la última página: los `MESSAGES_PAGE_SIZE` (50) mensajes más recientes. |
+| `before=<id>` | Devuelve los mensajes anteriores a ese mensaje. |
+| `limit=<n>` | Tamaño de la página. Si supera `MESSAGES_MAX_PAGE_SIZE` (100) se recorta a ese máximo. |
+
+- El cuerpo sigue siendo una lista de mensajes, igual que antes de paginar, así que un cliente que no manda parámetros sigue funcionando (ahora recibe solo la última página).
+- El header `X-Has-More` vale `true` si quedan mensajes anteriores a la página y `false` si la página llega hasta el primer mensaje. CORS lo expone (`CORS_EXPOSE_HEADERS`) para que el frontend lo pueda leer desde otro origen.
+- El orden es `created_at` y, si empatan, `id`, el mismo que usaba el historial completo. `before` toma la posición (`created_at`, `id`) del mensaje indicado, así que no saltea ni repite mensajes aunque dos tengan la misma fecha.
+- Si el mensaje de `before` ya no existe (se borró mientras alguien subía) o es de otra conversación, se usan los mensajes con `id` menor. Nunca se devuelven mensajes de otra conversación: el filtro por canal se aplica siempre.
+- `before` y `limit` tienen que ser enteros positivos; si no, responde 422 con `"Before no es válido"` o `"Limit no es válido"`. Los permisos son los de siempre: un canal sin acceso o un directo con alguien de fuera del espacio responden 404.
+- `POST` en esas mismas rutas no cambia.
+
 ## Parámetros
 
 - `param(request, key)` imita `params[:key]` de Rails: busca en el cuerpo (JSON, form o multipart) y, si no está, en el query string. Devuelve `None` si la clave no vino, para poder imitar `{...}.compact`.

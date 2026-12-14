@@ -274,7 +274,7 @@ Comportamientos actuales que conviene conocer. Están confirmados en el código 
 - **Reacciones solo locales**: la API no tiene reacciones, así que se guardan en el navegador de cada persona (`localStorage`, vía `reactionService`) y nadie más las ve.
 - **Responder es una cita**: no hay hilos. Al responder, el mensaje se manda con su primera línea como `> Nombre: texto citado` y se muestra como cita.
 - **"Mensajes nuevos" depende del navegador**: la marca de última visita se guarda en `localStorage`, por lo que no se comparte entre dispositivos.
-- **Historial completo**: cada conversación carga todos sus mensajes, sin paginar.
+- **Historial paginado**: cada conversación abre con sus últimos 50 mensajes y carga los anteriores al subir (ver `docs/client/rendimiento.md`).
 - **Administración solo para el dueño**: quien creó el espacio de trabajo puede editarlo, borrarlo, regenerar el link de invitación y renombrar o borrar canales (la API responde 403 a cualquier otra persona, y la interfaz ni siquiera muestra esas acciones). El tipo de un canal (público o privado) no se puede cambiar después de crearlo: la API no lo permite.
 - **Miembros**: "Ver miembros" (en la barra lateral) lista a cada persona con su email y su rol. El dueño agrega personas por email (tienen que tener cuenta) y las quita; quien no es dueño puede salir del espacio de trabajo. El dueño no puede salir: para dejar de usarlo, lo borra.
 - **Borrar mensajes**: en "Más opciones" de un mensaje propio ya enviado aparece "Borrar", con confirmación. El mensaje desaparece al instante (con sus adjuntos) y, si la API falla, vuelve a su lugar con un aviso. Los mensajes ajenos y los que todavía se están enviando no ofrecen la acción.

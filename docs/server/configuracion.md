@@ -23,6 +23,7 @@ Copiar `server/.env.example` a `server/.env` (o definirlas en el panel de Railwa
 | `PRIVATE_MEDIA_ROOT` | Adjuntos de mensajes (solo se sirven por la vista autenticada). |
 | `MAX_ATTACHMENT_SIZE_MB`, `MAX_ATTACHMENTS_PER_MESSAGE`, `MAX_IMAGE_SIZE_MB` | Límites de archivos. |
 | `MAX_REQUEST_SIZE_MB` | Corta requests gigantes antes de leerlas completas. Por defecto: adjuntos × cantidad + 1 MB. |
+| `MESSAGES_PAGE_SIZE`, `MESSAGES_MAX_PAGE_SIZE` | Mensajes por página del historial (por defecto 50) y máximo que se acepta en `limit` (por defecto 100). Ver [api.md](api.md#historial-de-mensajes). |
 | `BLOCKED_ATTACHMENT_EXTENSIONS` | Extensiones no aceptadas como adjunto, separadas por comas. |
 | `SECURE_HSTS_SECONDS` | HSTS en producción. |
 | `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `DEFAULT_FROM_EMAIL` | SMTP. Sin `EMAIL_HOST` los mails se imprimen en la consola. |

@@ -8,6 +8,7 @@ Se corren con `pytest` desde `server/`. La mayoría son ports de los tests de Ra
 | `test_auth.py` | Login/logout, registro, autenticación, perfil y recuperación de contraseña. | `sessions_controller_test`, `users_controller_test`, `integration/profile_avatar_test` |
 | `test_workspaces.py` | Workspaces, permisos y membresías. | `workspaces_controller_test`, `permissions_test` |
 | `test_channels.py` | Canales, mensajes, acceso a canales y mensajes directos. | `channels_controller_test`, `messages_controller_test`, `channel_access_test` |
+| `test_message_pagination.py` | Historial paginado de canales y directos: última página por defecto, `before`, recorrido completo sin huecos ni duplicados, `X-Has-More`, máximo de `limit`, desempate por `id`, parámetros inválidos (422), permisos y header expuesto por CORS. | — |
 | `test_models.py` | Validaciones de `User`, `Workspace`, `Channel` y `Message`. | `test/models/*_test.rb` |
 | `test_attachments.py` | Adjuntos en mensajes (objetivo 5 y criterios de éxito 3 y 4 de la propuesta). | — |
 | `test_realtime.py` | WebSocket de canales y de mensajes directos (criterio de éxito 2: mensajes sin recargar la página). | — |
