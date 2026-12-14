@@ -2,8 +2,9 @@ import pytest
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.testing import WebsocketCommunicator
 
-from apps.chat.models import Channel
+from apps.chat.models import Channel, ChannelMembership
 from apps.core.tokens import token_for
+from apps.workspaces.models import Membership
 from config.asgi import application
 from tests.conftest import auth, create_user
 
@@ -150,5 +151,76 @@ def test_cierra_el_socket_cuando_vence_el_token(fx):
         socket = _communicator(fx.general.id, almost_expired)
         assert (await socket.connect())[0]
         assert await socket.receive_output(timeout=4) == {"type": "websocket.close", "code": 4401}
+
+    async_to_sync(scenario)()
+
+
+def _workspace_communicator(workspace_id, token):
+    return WebsocketCommunicator(application, f"/ws/workspaces/{workspace_id}/?token={token}", headers=ORIGIN)
+
+
+async def _open_workspace(workspace_id, user):
+    socket = _workspace_communicator(workspace_id, token_for(user))
+    assert (await socket.connect())[0]
+    assert (await socket.receive_json_from(timeout=2))["event"] == "presence.changed"
+    return socket
+
+
+def test_avisa_por_el_socket_del_workspace_los_mensajes_de_canales(client, fx):
+    async def scenario():
+        bob = await _open_workspace(fx.acme.id, fx.bob)
+
+        post = sync_to_async(client.post)
+        response = await post(f"/api/v1/channels/{fx.general.id}/messages", {"body": "Aviso"}, **auth(fx.alice))
+        assert response.status_code == 201
+        assert await bob.receive_json_from(timeout=2) == {
+            "event": "message.notified",
+            "channel": {"id": fx.general.id, "kind": "public", "name": "general"},
+            "message": response.json(),
+        }
+        await bob.disconnect()
+
+    async_to_sync(scenario)()
+
+
+def test_no_avisa_a_quien_escribio_el_mensaje(client, fx):
+    async def scenario():
+        alice = await _open_workspace(fx.acme.id, fx.alice)
+
+        post = sync_to_async(client.post)
+        await post(f"/api/v1/channels/{fx.general.id}/messages", {"body": "Propio"}, **auth(fx.alice))
+        await post(f"/api/v1/workspaces/{fx.acme.id}/direct_messages/{fx.alice.id}", {"body": "Nota"}, **auth(fx.alice))
+        assert await alice.receive_nothing(timeout=0.3)
+        await alice.disconnect()
+
+    async_to_sync(scenario)()
+
+
+def test_los_avisos_de_directos_y_privados_solo_llegan_a_sus_miembros(client, fx):
+    carol = create_user("Carol", "carol@example.com")
+    Membership.objects.create(user=carol, workspace=fx.acme, role="member")
+    secret = Channel.objects.create(workspace=fx.acme, name="secreto", kind="private")
+    ChannelMembership.objects.create(user=fx.alice, channel=secret)
+    ChannelMembership.objects.create(user=fx.bob, channel=secret)
+
+    async def scenario():
+        carol_socket = await _open_workspace(fx.acme.id, carol)
+        bob_socket = await _open_workspace(fx.acme.id, fx.bob)
+        assert (await carol_socket.receive_json_from(timeout=2))["event"] == "presence.changed"
+
+        post = sync_to_async(client.post)
+        direct = await post(
+            f"/api/v1/workspaces/{fx.acme.id}/direct_messages/{fx.bob.id}", {"body": "Hola"}, **auth(fx.alice)
+        )
+        private = await post(f"/api/v1/channels/{secret.id}/messages", {"body": "Shh"}, **auth(fx.alice))
+
+        first = await bob_socket.receive_json_from(timeout=2)
+        second = await bob_socket.receive_json_from(timeout=2)
+        assert first["message"] == direct.json()
+        assert first["channel"]["kind"] == "direct"
+        assert second["message"] == private.json()
+        assert await carol_socket.receive_nothing(timeout=0.3)
+        await carol_socket.disconnect()
+        await bob_socket.disconnect()
 
     async_to_sync(scenario)()
