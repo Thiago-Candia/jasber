@@ -3,6 +3,7 @@ import os
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Q
 from django.http import FileResponse
 from django.shortcuts import get_object_or_404
 from rest_framework import status
@@ -13,15 +14,49 @@ from rest_framework.response import Response
 from apps.chat import realtime
 from apps.chat.models import Attachment, Channel, ChannelMembership, Message
 from apps.core.serialization import serialize_channel, serialize_message, uploaded_files
-from apps.core.validation import ValidationFailed
+from apps.core.validation import INVALID, ValidationFailed
 from apps.core.views import text_param
 from apps.workspaces.views import get_member_workspace
 
 CREATABLE_KINDS = {Channel.PUBLIC, Channel.PRIVATE}
 
 
-def _messages_of(channel):
-    return channel.messages.select_related("user").prefetch_related("attachments").order_by("created_at", "id")
+HAS_MORE_HEADER = "X-Has-More"
+MAX_ID_DIGITS = 18
+
+
+def _positive_int_param(request, key, attribute):
+    raw = request.query_params.get(key)
+    if raw is None or raw == "":
+        return None
+    if not (raw.isascii() and raw.isdigit()) or len(raw) > MAX_ID_DIGITS or int(raw) < 1:
+        raise ValidationFailed([f"{attribute} {INVALID}"])
+    return int(raw)
+
+
+def _older_than(messages, channel, before_id):
+    anchor = channel.messages.filter(pk=before_id).values("created_at").first()
+    if anchor is None:
+        return messages.filter(id__lt=before_id)
+    return messages.filter(
+        Q(created_at__lt=anchor["created_at"]) | Q(created_at=anchor["created_at"], id__lt=before_id)
+    )
+
+
+def _message_page(request, channel):
+    limit = _positive_int_param(request, "limit", "Limit") or settings.MESSAGES_PAGE_SIZE
+    limit = min(limit, settings.MESSAGES_MAX_PAGE_SIZE)
+    before_id = _positive_int_param(request, "before", "Before")
+
+    messages = channel.messages.select_related("user").prefetch_related("attachments")
+    if before_id is not None:
+        messages = _older_than(messages, channel, before_id)
+    newest_first = list(messages.order_by("-created_at", "-id")[: limit + 1])
+    page = newest_first[:limit][::-1]
+
+    response = Response([serialize_message(m) for m in page])
+    response[HAS_MORE_HEADER] = "true" if len(newest_first) > limit else "false"
+    return response
 
 
 def _validate_attachments(files):
@@ -41,7 +76,7 @@ def _validate_attachments(files):
 
 def _channel_messages_response(request, channel):
     if request.method == "GET":
-        return Response([serialize_message(m) for m in _messages_of(channel)])
+        return _message_page(request, channel)
 
     files = uploaded_files(request, "files")
     message = Message(channel=channel, user=request.user, body=text_param(request, "body", "Mensaje") or "")
