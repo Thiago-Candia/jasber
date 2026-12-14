@@ -15,9 +15,11 @@ import WorkspaceSidebar from "../components/workspace/WorkspaceSidebar";
 import { useTheme } from "../context/ThemeContext";
 import { useWorkspaces } from "../context/WorkspaceContext";
 import { useCommandShortcut } from "../hooks/useCommandShortcut";
+import { useDocumentVisible } from "../hooks/useDocumentVisible";
 import { useMessageNotifications } from "../hooks/useMessageNotifications";
 import { usePresence } from "../hooks/usePresence";
 import { useResource } from "../hooks/useResource";
+import { unreadCountsOf, useUnread } from "../hooks/useUnread";
 import { channelService, workspaceService } from "../services";
 import { sameId } from "../utils/format";
 import { activeConversationKey, conversationPath } from "../utils/notifications";
@@ -38,12 +40,20 @@ const WorkspaceScreen = () => {
     (key) => navigate(`/workspace/${workspaceId}/${conversationPath(key)}`),
     [navigate, workspaceId]
   );
-  const notifications = useMessageNotifications(
-    workspaceId,
-    activeConversationKey(location.pathname),
-    openConversation
+  const activeKey = activeConversationKey(location.pathname);
+  const isVisible = useDocumentVisible();
+  const notifications = useMessageNotifications(workspaceId, activeKey, openConversation);
+  const unread = useUnread(workspace ? workspaceId : null);
+  const { handleEvent: handleNotification } = notifications;
+  const { handleEvent: handleUnread, resync: resyncUnread } = unread;
+  const handleWorkspaceEvent = useCallback(
+    (event) => {
+      handleNotification(event);
+      handleUnread(event);
+    },
+    [handleNotification, handleUnread]
   );
-  const presence = usePresence(workspace ? workspaceId : null, notifications.handleEvent);
+  const presence = usePresence(workspace ? workspaceId : null, handleWorkspaceEvent, resyncUnread);
   const channels = useResource(() => channelService.getByWorkspace(workspaceId), workspaceId);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [modal, setModal] = useState(null);
@@ -271,7 +281,7 @@ const WorkspaceScreen = () => {
           currentUser={user}
           presence={presence}
           isOpen={isSidebarOpen}
-          unreadCounts={notifications.unreadCounts}
+          unreadCounts={unreadCountsOf(unread.entries, isVisible ? activeKey : null)}
           activity={notifications.activity}
           notificationPermission={notifications.permission}
           onEnableNotifications={notifications.requestPermission}
@@ -289,6 +299,7 @@ const WorkspaceScreen = () => {
               channels,
               user,
               presence,
+              unread,
               isOwner,
               openCreateChannel: () => setOpenModal("channel"),
               openChannelModal,

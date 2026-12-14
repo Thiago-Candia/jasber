@@ -7,7 +7,7 @@ import {
   notificationPermission
 } from "../utils/notifications";
 
-const emptyState = (workspaceId) => ({ workspaceId, counts: {}, activity: {}, sequence: 0 });
+const emptyState = (workspaceId) => ({ workspaceId, activity: {}, sequence: 0 });
 
 const isVisible = () => document.visibilityState !== "hidden";
 
@@ -38,30 +38,6 @@ export const useMessageNotifications = (workspaceId, activeKey, openConversation
 
   const current = state.workspaceId === workspaceId ? state : emptyState(workspaceId);
 
-  const clear = useCallback(
-    (key) =>
-      setState((previous) => {
-        if (previous.workspaceId !== workspaceId || !previous.counts[key]) return previous;
-
-        const counts = { ...previous.counts };
-        delete counts[key];
-        return { ...previous, counts };
-      }),
-    [workspaceId]
-  );
-
-  useEffect(() => {
-    if (!activeKey) return undefined;
-
-    const clearIfVisible = () => {
-      if (isVisible()) clear(activeKey);
-    };
-
-    clearIfVisible();
-    document.addEventListener("visibilitychange", clearIfVisible);
-    return () => document.removeEventListener("visibilitychange", clearIfVisible);
-  }, [activeKey, clear]);
-
   const handleEvent = useCallback(
     (event) => {
       if (event?.event !== MESSAGE_NOTIFIED || !event.channel || !event.message?.sender) return;
@@ -73,12 +49,7 @@ export const useMessageNotifications = (workspaceId, activeKey, openConversation
         const base = previous.workspaceId === workspaceId ? previous : emptyState(workspaceId);
         const sequence = base.sequence + 1;
 
-        return {
-          workspaceId,
-          sequence,
-          activity: { ...base.activity, [key]: sequence },
-          counts: watching ? base.counts : { ...base.counts, [key]: (base.counts[key] ?? 0) + 1 }
-        };
+        return { workspaceId, sequence, activity: { ...base.activity, [key]: sequence } };
       });
 
       if (watching) return;
@@ -106,7 +77,6 @@ export const useMessageNotifications = (workspaceId, activeKey, openConversation
   }, []);
 
   return {
-    unreadCounts: current.counts,
     activity: current.activity,
     handleEvent,
     permission,

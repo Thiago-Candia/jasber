@@ -2,7 +2,7 @@ import { AnimatePresence } from "motion/react";
 import * as m from "motion/react-m";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Virtuoso } from "react-virtuoso";
-import { findFirstUnreadId } from "../utils/lastSeen";
+import { findFirstUnreadId } from "../utils/unread";
 import Message from "./Message";
 import { EmptyState, ErrorState, MessageListSkeleton } from "./StatusView";
 
@@ -46,7 +46,7 @@ const JumpToLatest = ({ unseen, onClick }) => (
 const LoadedMessageList = ({
   messages,
   currentUserId,
-  lastSeen,
+  lastReadMessageId,
   reactions,
   onToggleReaction,
   onReply,
@@ -59,7 +59,7 @@ const LoadedMessageList = ({
   const previousLengthRef = useRef(messages.length);
   const animatedRef = useRef(new Set());
   const [initialKeys] = useState(() => new Set(messages.map(keyOf)));
-  const [firstUnreadId] = useState(() => findFirstUnreadId(messages, lastSeen, currentUserId));
+  const [firstUnreadId] = useState(() => findFirstUnreadId(messages, lastReadMessageId, currentUserId));
   const [initialIndex] = useState(() => {
     const index = messages.findIndex((message) => message.id === firstUnreadId);
 

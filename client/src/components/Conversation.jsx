@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { messageService } from "../services";
+import { useDocumentVisible } from "../hooks/useDocumentVisible";
 import { useMessages } from "../hooks/useMessages";
 import { useReactions } from "../hooks/useReactions";
-import { latestTimestamp, readLastSeen, writeLastSeen } from "../utils/lastSeen";
 import { toPlainText } from "../utils/messageFormat";
+import { latestReadableId } from "../utils/unread";
 import ConfirmDialog from "./ConfirmDialog";
 import MessageComposer from "./MessageComposer";
 import MessageList from "./MessageList";
@@ -29,6 +30,9 @@ const Conversation = ({
   describeError,
   currentUser,
   storageKey,
+  readStatus = "ready",
+  lastReadMessageId = null,
+  markRead = null,
   realtimePath,
   onAccessLost,
   headerActions = null,
@@ -45,14 +49,33 @@ const Conversation = ({
     onAccessLost
   });
   const { reactions, toggle } = useReactions(storageKey, currentUserId);
-  const [lastSeen] = useState(() => readLastSeen(storageKey));
+  const [separatorMark, setSeparatorMark] = useState(() => (readStatus === "ready" ? lastReadMessageId : undefined));
+  const isVisible = useDocumentVisible();
+  const markReadRef = useRef(markRead);
+  const requestedReadRef = useRef(0);
   const [replyTo, setReplyTo] = useState(null);
   const [messageToDelete, setMessageToDelete] = useState(null);
   const deleteTarget = messageToDelete && messages.some((item) => item.id === messageToDelete.id) ? messageToDelete : null;
 
+  if (separatorMark === undefined && readStatus === "ready") setSeparatorMark(lastReadMessageId);
+
+  const latestId = status === "ready" ? latestReadableId(messages) : null;
+
   useEffect(() => {
-    if (status === "ready") writeLastSeen(storageKey, latestTimestamp(messages));
-  }, [status, messages, storageKey]);
+    markReadRef.current = markRead;
+  });
+
+  useEffect(() => {
+    if (!markReadRef.current || !isVisible || latestId == null) return;
+    if (latestId <= Math.max(requestedReadRef.current, lastReadMessageId ?? 0)) return;
+
+    const previous = requestedReadRef.current;
+    requestedReadRef.current = latestId;
+
+    Promise.resolve(markReadRef.current(latestId)).catch(() => {
+      if (requestedReadRef.current === latestId) requestedReadRef.current = previous;
+    });
+  }, [latestId, lastReadMessageId, isVisible]);
 
   const handleReply = useCallback((message) => {
     const sender = message.sender || {};
@@ -88,13 +111,13 @@ const Conversation = ({
         {headerActions && <div className="conversation__actions">{headerActions}</div>}
       </header>
       <MessageList
-        status={status}
+        status={status === "ready" && separatorMark === undefined ? "loading" : status}
         messages={messages}
         errorMessage={status === "error" ? describeError?.(error) : null}
         error={error}
         onRetry={reload}
         currentUserId={currentUserId}
-        lastSeen={lastSeen}
+        lastReadMessageId={separatorMark}
         reactions={reactions}
         onToggleReaction={toggle}
         onReply={handleReply}

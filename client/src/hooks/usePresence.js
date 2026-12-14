@@ -8,12 +8,14 @@ const NO_STATUSES = {};
 const applyChange = (statuses, { user_id: userId, status }) =>
   statuses[userId] === status ? statuses : { ...statuses, [userId]: status };
 
-export const usePresence = (workspaceId, onOtherEvent) => {
+export const usePresence = (workspaceId, onOtherEvent, onOpen) => {
   const [presence, setPresence] = useState({ workspaceId: null, statuses: NO_STATUSES });
   const otherEventRef = useRef(onOtherEvent);
+  const openRef = useRef(onOpen);
 
   useEffect(() => {
     otherEventRef.current = onOtherEvent;
+    openRef.current = onOpen;
   });
 
   useEffect(() => {
@@ -60,7 +62,10 @@ export const usePresence = (workspaceId, onOtherEvent) => {
         update((statuses) => applyChange(statuses, event));
       },
       onStatus: (next) => {
-        if (active && next === "open") resync();
+        if (!active || next !== "open") return;
+
+        resync();
+        openRef.current?.();
       }
     });
 

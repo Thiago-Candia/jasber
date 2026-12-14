@@ -1,7 +1,7 @@
 import { useOutletContext, useParams } from "react-router-dom";
 import Conversation from "../components/Conversation";
 import { EmptyState, ErrorState, MessageListSkeleton } from "../components/StatusView";
-import { channelService } from "../services";
+import { channelService, unreadService } from "../services";
 import { errorMessage } from "../utils/errors";
 import { sameId } from "../utils/format";
 
@@ -10,7 +10,7 @@ const describeChannelError = (error) =>
 
 const ChannelScreen = () => {
   const { channel_id: channelId } = useParams();
-  const { channels, workspace, user, isOwner, openChannelModal, onAccessLost } = useOutletContext();
+  const { channels, workspace, user, unread, isOwner, openChannelModal, onAccessLost } = useOutletContext();
 
   if (channels.status === "loading") return <MessageListSkeleton>Cargando canal...</MessageListSkeleton>;
   if (channels.status === "error") return <ErrorState error={channels.error} onRetry={channels.reload} />;
@@ -25,11 +25,16 @@ const ChannelScreen = () => {
     );
   }
 
+  const readEntry = unread?.entries[`channel:${channel.id}`];
+
   return (
     <Conversation
       key={channel.id}
       currentUser={user}
       storageKey={`channel-${workspace.id}-${channel.id}`}
+      readStatus={unread?.status}
+      lastReadMessageId={readEntry?.last_read_message_id ?? null}
+      markRead={unread && ((messageId) => unreadService.markChannelRead(channel.id, messageId).then(unread.apply))}
       title={`# ${channel.name}`}
       subtitle="Canal del espacio de trabajo"
       placeholder={`Escribe un mensaje en #${channel.name}`}
