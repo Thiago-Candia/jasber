@@ -22,6 +22,17 @@ Con `realtimePath`, `useMessages` abre el WebSocket de la conversación (`servic
 
 Solo se escucha la conversación abierta: los mensajes de otras conversaciones aparecen al abrirlas.
 
+`openRealtime` devuelve `{ close, send }`. `send(payload)` manda JSON solo si el socket está abierto y devuelve si lo mandó; no encola nada para después de reconectar. `useMessages` lo expone como `publish`, y pasa a `onSignal` los eventos que no son de mensajes.
+
+### Está escribiendo
+
+`hooks/useTyping.js` tiene dos hooks que `Conversation` conecta al socket de la conversación (ver el evento en [server/tiempo-real.md](../server/tiempo-real.md#está-escribiendo)):
+
+- **`useTypingNotifier(publish)`** recibe cada cambio del texto del `MessageComposer`. Manda `typing: true` al primer cambio y después a lo sumo cada `TYPING_SEND_INTERVAL_MS` (3 s) mientras se siga tipeando. Manda `typing: false` al vaciar el campo, al enviar el mensaje, tras `TYPING_IDLE_MS` (5 s) sin tipear y al salir de la conversación. Si el socket no estaba abierto, el aviso no cuenta como mandado y se reintenta con la próxima tecla.
+- **`useTypingPeople(currentUserId)`** aplica los `typing.changed` y devuelve los nombres para `TypingIndicator`, en el orden en que empezaron a escribir. Ignora los de la propia persona (también de otras pestañas). Quita a alguien al recibir `typing: false` o si no llega un nuevo `true` en `TYPING_EXPIRY_MS` (6 s), para que no quede trabado si se corta su conexión. Ese plazo es mayor que el intervalo de envío, así una persona que sigue tipeando no parpadea.
+
+Como `Conversation` se monta con `key` por conversación, al cambiar de conversación la lista empieza vacía.
+
 ### Pérdida de acceso
 
 El servidor cierra con `4404` el socket de quien tiene abierto un canal que se borra, o de quien pierde el acceso al espacio de trabajo (si lo quitan como miembro o si se borra). `WorkspaceScreen` lo recibe por `onAccessLost` y vuelve a pedir el espacio de trabajo:

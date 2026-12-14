@@ -104,7 +104,7 @@ Selector de emojis basado en `emoji-mart`. Se carga con `React.lazy` porque pesa
 
 ### `TypingIndicator`
 
-Muestra "Fulano está escribiendo…". Solo existe la parte visual: el servidor todavía no informa quién escribe. Cuando lo haga, alcanza con pasarle `names` desde la conversación.
+Muestra "Fulano está escribiendo…" con los `names` que le pasa `Conversation`, que los obtiene de `useTypingPeople` (ver [estado-y-datos.md](estado-y-datos.md#está-escribiendo)). `MessageComposer` informa cada cambio del texto con `onBodyChange`.
 
 ### `StatusView`
 

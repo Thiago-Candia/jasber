@@ -29,10 +29,11 @@ Mientras está abierto, el acceso se revoca al instante si al usuario lo quitan 
 
 ## Mensajes
 
-Los mensajes se envían por la API REST; el socket solo responde pings:
+Los mensajes se envían por la API REST. Por el socket el cliente solo manda pings y, en los sockets de canal y de directo, avisos de que está escribiendo (ver [Está escribiendo](#está-escribiendo)):
 
 ```json
 {"type": "ping"}  →  {"event": "pong"}
+{"type": "typing", "typing": true}
 ```
 
 Eventos que envía el servidor:
@@ -40,11 +41,21 @@ Eventos que envía el servidor:
 ```json
 {"event": "message.created", "message": { "...": "mismo JSON que la API REST" }}
 {"event": "message.deleted", "message_id": 123}
+{"event": "typing.changed", "user_id": 7, "name": "Ana Pérez", "typing": true}
 {"event": "presence.changed", "user_id": 7, "status": "online"}
 {"event": "message.notified", "channel": {"id": 3, "kind": "public", "name": "general"}, "message": { "...": "mismo JSON que la API REST" }}
 ```
 
-`presence.changed` y `message.notified` solo llegan por el socket del workspace; `message.created` y `message.deleted` solo por los sockets de canal y de directo.
+`presence.changed` y `message.notified` solo llegan por el socket del workspace; `message.created`, `message.deleted` y `typing.changed` solo por los sockets de canal y de directo. Cualquier otro mensaje del cliente se ignora.
+
+## Está escribiendo
+
+El cliente manda `{"type": "typing", "typing": true}` mientras la persona tipea y `{"type": "typing", "typing": false}` cuando para. `ChannelConsumer` (y por herencia `DirectMessageConsumer`) lo difunde al grupo `channel_<id>` como `typing.changed`, con el id y el nombre de la persona. Nada se guarda en la base: el estado vive en cada conexión.
+
+- **Sin eco.** Cada socket descarta los `typing.changed` de su propio usuario, así no vuelve a quien lo mandó ni a sus otras pestañas.
+- **Límite por conexión.** Un aviso igual al estado actual no se difunde: `false` sin estar escribiendo nunca, y `true` estando ya escribiendo solo si pasaron `TYPING_REFRESH_INTERVAL` (2 s) desde el último `true`, para renovar el plazo en los demás. Además, cada conexión difunde a lo sumo `TYPING_MAX_PER_WINDOW` (10) avisos cada `TYPING_WINDOW` (10 s); los que pasan el límite se descartan sin cerrar el socket.
+- **Cierre.** Si el socket se cierra mientras la persona estaba escribiendo, se difunde `typing: false` (aunque se haya llegado al límite).
+- **Vencimiento en el cliente.** Si el proceso se cae, el aviso de cierre no sale. Por eso el cliente quita a una persona si no recibe un nuevo `true` en unos segundos (ver [estado-y-datos.md](../client/estado-y-datos.md#está-escribiendo)).
 
 ## Consumers (`apps/chat/consumers.py`)
 
@@ -54,14 +65,15 @@ Eventos que envía el servidor:
 |---|---|---|---|
 | `authorize()` | Grupos propios del socket, o `None` para cerrar con `4404`. | `channel_<id>` si el canal es accesible. | `workspace_<id>` y `workspace_<id>_user_<user_id>` si es miembro. |
 | `has_access()` | Revalidar el acceso al recibir `access.changed`. | `Channel.objects.accessible_by`. | Membresía en el workspace. |
-| `opened()` / `closed()` | Ganchos al aceptar y al desconectarse (solo si se había aceptado). | — | Registra y quita la conexión de presencia. |
+| `opened()` / `closed()` | Ganchos al aceptar y al desconectarse (solo si se había aceptado). | `closed()` avisa que dejó de escribir. | Registra y quita la conexión de presencia. |
 | `heartbeat()` | Gancho de cada `ping`. | — | Renueva la conexión de presencia. |
+| `received()` | Mensajes del cliente que no son `ping`. | Avisos de `typing`. | — |
 
 ## Grupos (`apps/chat/realtime.py`)
 
 | Grupo | Quiénes | Para qué |
 |---|---|---|
-| `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes y canal borrado. |
+| `channel_<id>` | Sockets abiertos sobre un canal | Eventos de mensajes, quién escribe y canal borrado. |
 | `workspace_<id>` | Sockets del workspace abiertos por sus miembros | Avisos de presencia (`broadcast_presence_changed`) y de mensajes en canales públicos (`broadcast_message_notified`). |
 | `workspace_<id>_user_<user_id>` | Sockets del workspace de una persona | Avisos de mensajes en canales privados y directos dirigidos a ella (`broadcast_message_notified`). |
 | `user_<id>` | Sockets de un usuario | Revocar el acceso al instante cuando lo quitan de un workspace o se borra el workspace (`broadcast_access_changed` pide a esos sockets que vuelvan a verificar su acceso). |
