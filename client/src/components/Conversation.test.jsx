@@ -229,14 +229,25 @@ describe("Conversation", () => {
   });
 
   describe("reacciones", () => {
-    const seed = (reactions) => localStorage.setItem("reactions:v1", JSON.stringify({ "channel-1-1": { 1: reactions } }));
+    const withReactions = (reactions) => ({ ...message(1, "Hola equipo"), reactions });
+    const snapshot = (reactions) => new Response(JSON.stringify({ message_id: 1, reactions }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+    const stubApi = (respond = () => Promise.resolve(snapshot([]))) =>
+      vi.spyOn(globalThis, "fetch").mockImplementation(respond);
+    const requests = (fetchSpy) =>
+      fetchSpy.mock.calls.map(([url, init]) => {
+        const parsed = new URL(url, "http://localhost");
 
-    it("muestra las reacciones guardadas y permite sumar y quitar la propia", async () => {
-      seed([{ emoji: "👍", userIds: [1] }]);
+        return { method: init.method, path: parsed.pathname, emoji: init.body ? JSON.parse(init.body).emoji : parsed.searchParams.get("emoji") };
+      });
+
+    it("muestra las reacciones que trae el mensaje y permite sumar y quitar la propia", async () => {
+      const fetchSpy = stubApi();
       renderConversation({
-        loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
-        sendMessage: vi.fn(),
-        storageKey: "channel-1-1"
+        loadMessages: () => Promise.resolve([withReactions([{ emoji: "👍", user_ids: [1] }])]),
+        sendMessage: vi.fn()
       });
       const user = userEvent.setup();
 
@@ -247,19 +258,23 @@ describe("Conversation", () => {
 
       const mine = screen.getByRole("button", { name: "👍, 2 personas, incluyéndote" });
       expect(mine).toHaveAttribute("aria-pressed", "true");
-      expect(JSON.parse(localStorage.getItem("reactions:v1"))["channel-1-1"][1]).toEqual([{ emoji: "👍", userIds: [1, 2] }]);
 
       await user.click(mine);
 
-      expect(screen.getByRole("button", { name: "👍, 1 persona" })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: "👍, 1 persona" })).toBeInTheDocument();
+      await waitFor(() =>
+        expect(requests(fetchSpy)).toEqual([
+          { method: "POST", path: "/api/v1/messages/1/reactions", emoji: "👍" },
+          { method: "DELETE", path: "/api/v1/messages/1/reactions", emoji: "👍" }
+        ])
+      );
+      expect(localStorage.getItem("reactions:v1")).toBeNull();
     });
 
-    it("reacciona desde la barra de acciones con el selector de emojis", async () => {
-      renderConversation({
-        loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
-        sendMessage: vi.fn(),
-        storageKey: "channel-1-1"
-      });
+    it("muestra la reacción antes de que responda la API", async () => {
+      const pending = deferred();
+      stubApi(() => pending.promise);
+      renderConversation({ loadMessages: () => Promise.resolve([message(1, "Hola equipo")]), sendMessage: vi.fn() });
       const user = userEvent.setup();
       await screen.findByText("Hola equipo");
 
@@ -268,20 +283,121 @@ describe("Conversation", () => {
 
       expect(await screen.findByRole("button", { name: "🎉, 1 persona, incluyéndote" })).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Elegir fiesta" })).not.toBeInTheDocument();
+
+      await act(async () => pending.resolve(snapshot([{ emoji: "🎉", user_ids: [2] }])));
+
+      expect(screen.getByRole("button", { name: "🎉, 1 persona, incluyéndote" })).toBeInTheDocument();
     });
 
     it("quitar la última reacción elimina el chip", async () => {
-      seed([{ emoji: "❤️", userIds: [2] }]);
+      stubApi();
       renderConversation({
-        loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
-        sendMessage: vi.fn(),
-        storageKey: "channel-1-1"
+        loadMessages: () => Promise.resolve([withReactions([{ emoji: "❤️", user_ids: [2] }])]),
+        sendMessage: vi.fn()
       });
       const user = userEvent.setup();
 
       await user.click(await screen.findByRole("button", { name: "❤️, 1 persona, incluyéndote" }));
 
       expect(screen.queryByRole("button", { name: /❤️/ })).not.toBeInTheDocument();
+    });
+
+    it("si la API falla, vuelve atrás y avisa", async () => {
+      const pending = deferred();
+      stubApi(() => pending.promise);
+      renderConversation({
+        loadMessages: () => Promise.resolve([withReactions([{ emoji: "👍", user_ids: [1] }])]),
+        sendMessage: vi.fn()
+      });
+      const user = userEvent.setup();
+
+      await user.click(await screen.findByRole("button", { name: "👍, 1 persona" }));
+      expect(screen.getByRole("button", { name: "👍, 2 personas, incluyéndote" })).toBeInTheDocument();
+
+      await act(async () =>
+        pending.resolve(
+          new Response(JSON.stringify({ errors: ["No encontrado"] }), {
+            status: 404,
+            headers: { "Content-Type": "application/json" }
+          })
+        )
+      );
+
+      expect(await screen.findByRole("button", { name: "👍, 1 persona" })).toBeInTheDocument();
+      expect(toast.error).toHaveBeenCalledWith("No se pudo guardar la reacción. No encontrado");
+    });
+
+    describe("en vivo", () => {
+      const emit = (event) => act(() => FakeWebSocket.last.emit(event));
+
+      beforeEach(() => {
+        installFakeWebSocket();
+        localStorage.setItem(TOKEN_KEY, "token-123");
+      });
+
+      afterEach(() => vi.unstubAllGlobals());
+
+      it("aplica las reacciones de otras personas sin duplicarlas", async () => {
+        renderConversation({
+          loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
+          sendMessage: vi.fn(),
+          realtimePath: "/ws/channels/1/"
+        });
+        await screen.findByText("Hola equipo");
+
+        const event = { event: "reactions.updated", message_id: 1, reactions: [{ emoji: "🎉", user_ids: [1] }] };
+        emit(event);
+        emit(event);
+        emit({ event: "reactions.updated", message_id: 99, reactions: [{ emoji: "👍", user_ids: [1] }] });
+
+        expect(await screen.findByRole("button", { name: "🎉, 1 persona" })).toBeInTheDocument();
+        expect(screen.getAllByRole("button", { name: /🎉/ })).toHaveLength(1);
+        expect(screen.queryByRole("button", { name: /👍/ })).not.toBeInTheDocument();
+      });
+
+      it("el aviso de la reacción propia no la cuenta dos veces", async () => {
+        const pending = deferred();
+        stubApi(() => pending.promise);
+        renderConversation({
+          loadMessages: () => Promise.resolve([withReactions([{ emoji: "🎉", user_ids: [1] }])]),
+          sendMessage: vi.fn(),
+          realtimePath: "/ws/channels/1/"
+        });
+        const user = userEvent.setup();
+
+        await user.click(await screen.findByRole("button", { name: "🎉, 1 persona" }));
+        emit({ event: "reactions.updated", message_id: 1, reactions: [{ emoji: "🎉", user_ids: [1, 2] }] });
+
+        expect(screen.getByRole("button", { name: "🎉, 2 personas, incluyéndote" })).toBeInTheDocument();
+
+        await act(async () => pending.resolve(snapshot([{ emoji: "🎉", user_ids: [1, 2] }])));
+
+        expect(screen.getByRole("button", { name: "🎉, 2 personas, incluyéndote" })).toBeInTheDocument();
+      });
+
+      it("mientras la reacción propia está pendiente, un aviso anterior no la borra", async () => {
+        const pending = deferred();
+        stubApi(() => pending.promise);
+        renderConversation({
+          loadMessages: () => Promise.resolve([message(1, "Hola equipo")]),
+          sendMessage: vi.fn(),
+          realtimePath: "/ws/channels/1/"
+        });
+        const user = userEvent.setup();
+        await screen.findByText("Hola equipo");
+
+        await user.click((await screen.findAllByRole("button", { name: /reaccionar con un emoji/i }))[0]);
+        await user.click(await screen.findByRole("button", { name: "Elegir fiesta" }));
+        emit({ event: "reactions.updated", message_id: 1, reactions: [{ emoji: "👍", user_ids: [1] }] });
+
+        expect(screen.getByRole("button", { name: "🎉, 1 persona, incluyéndote" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "👍, 1 persona" })).toBeInTheDocument();
+
+        await act(async () => pending.resolve(snapshot([])));
+
+        expect(screen.getByRole("button", { name: "🎉, 1 persona, incluyéndote" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "👍, 1 persona" })).toBeInTheDocument();
+      });
     });
   });
 

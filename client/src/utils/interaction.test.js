@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { reactionService } from "../services";
 import { findFirstUnreadId, latestTimestamp, readLastSeen, writeLastSeen } from "./lastSeen";
-import { hasReacted, toggleReaction } from "./reactions";
+import { jsonResponse } from "../test/jsonResponse";
+import { fromApi, hasReacted, setReaction, toApi, toggleReaction } from "./reactions";
 
 describe("toggleReaction", () => {
   it("crea la reacción si no existía", () => {
@@ -32,32 +33,59 @@ describe("toggleReaction", () => {
   });
 });
 
+describe("setReaction", () => {
+  it("deja a la persona con o sin la reacción, sin importar el estado previo", () => {
+    const start = [{ emoji: "👍", userIds: [1] }];
+
+    expect(setReaction(start, "👍", 2, true)).toEqual([{ emoji: "👍", userIds: [1, 2] }]);
+    expect(setReaction(start, "👍", 1, true)).toBe(start);
+    expect(setReaction(start, "👍", 2, false)).toBe(start);
+    expect(setReaction(start, "👍", "1", false)).toEqual([]);
+    expect(setReaction(undefined, "🎉", 1, true)).toEqual([{ emoji: "🎉", userIds: [1] }]);
+  });
+});
+
+describe("formato de la API", () => {
+  it("convierte user_ids a userIds y vuelta, conservando el orden", () => {
+    const api = [
+      { emoji: "🎉", user_ids: [2, 1] },
+      { emoji: "👍", user_ids: [3] }
+    ];
+
+    expect(fromApi(api)).toEqual([
+      { emoji: "🎉", userIds: [2, 1] },
+      { emoji: "👍", userIds: [3] }
+    ]);
+    expect(toApi(fromApi(api))).toEqual(api);
+    expect(fromApi(undefined)).toEqual([]);
+  });
+});
+
 describe("reactionService", () => {
-  it("guarda y devuelve las reacciones por conversación", async () => {
-    await reactionService.toggle("channel-1-1", 10, "🎉", 2);
-    await reactionService.toggle("channel-1-1", 10, "🎉", 3);
-    await reactionService.toggle("channel-1-2", 11, "👍", 2);
+  it("agrega y quita la reacción propia en la API", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(() => jsonResponse({ message_id: 10, reactions: [] }));
 
-    expect(await reactionService.getByConversation("channel-1-1")).toEqual({
-      10: [{ emoji: "🎉", userIds: [2, 3] }]
-    });
-    expect(await reactionService.getByConversation("channel-1-2")).toEqual({
-      11: [{ emoji: "👍", userIds: [2] }]
-    });
-    expect(await reactionService.getByConversation("otra")).toEqual({});
+    await reactionService.add(10, "🎉");
+    await reactionService.remove(10, "👩🏽‍💻");
+
+    const [addUrl, addInit] = fetchSpy.mock.calls[0];
+    expect(addUrl).toMatch(/\/api\/v1\/messages\/10\/reactions$/);
+    expect(addInit.method).toBe("POST");
+    expect(JSON.parse(addInit.body)).toEqual({ emoji: "🎉" });
+
+    const [removeUrl, removeInit] = fetchSpy.mock.calls[1];
+    expect(removeInit.method).toBe("DELETE");
+    expect(new URL(removeUrl, "http://localhost").searchParams.get("emoji")).toBe("👩🏽‍💻");
   });
 
-  it("limpia el mensaje cuando se quita la última reacción", async () => {
-    await reactionService.toggle("c", 1, "👍", 1);
-    await reactionService.toggle("c", 1, "👍", 1);
+  it("ya no usa el almacenamiento del navegador", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(() => jsonResponse({ message_id: 10, reactions: [] }));
 
-    expect(await reactionService.getByConversation("c")).toEqual({});
-  });
+    await reactionService.add(10, "🎉");
 
-  it("tolera datos corruptos en el almacenamiento", async () => {
-    localStorage.setItem("reactions:v1", "{no es json");
-
-    expect(await reactionService.getByConversation("c")).toEqual({});
+    expect(localStorage.getItem("reactions:v1")).toBeNull();
   });
 });
 
